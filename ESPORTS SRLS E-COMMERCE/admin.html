@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0f13">
+  <title>Amministrazione — ESPORTS SRLS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #080b10;
+      --panel: rgba(18, 24, 32, .94);
+      --panel-light: #202a35;
+      --text: #f2f4f1;
+      --muted: #9da5ad;
+      --line: rgba(199, 215, 229, .12);
+      --accent: #ed1c24;
+      --danger: #ff6a6a;
+      --shadow: 0 18px 50px rgba(0, 0, 0, .28);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 68% -12%, rgba(237, 28, 36, .11), transparent 38%), var(--background); color: var(--text); font: 14px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); }
+    .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 30%, rgba(237, 28, 36, .12), transparent 28%); }
+    .login-card { width: min(420px, 100%); padding: 36px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(18px); }
+    .brand { margin: 0 0 12px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .17em; }
+    h1, h2, h3, p { margin-top: 0; }
+    .login-card h1 { margin-bottom: 8px; font-size: 28px; }
+    .muted, .help { color: var(--muted); }
+    .help { margin: 9px 0 0; font-size: 12px; }
+    label { display: block; margin: 0 0 7px; color: var(--muted); font-size: 12px; }
+    input, textarea, select {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      outline: 0;
+      background: #0f1318;
+      color: var(--text);
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(237, 28, 36, .13); }
+    textarea { min-height: 110px; resize: vertical; }
+    .field { margin-bottom: 17px; }
+    .button {
+      min-height: 42px;
+      padding: 0 16px;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .button:hover { background: #ff3b45; border-color: #ff3b45; transform: translateY(-1px); }
+    .button:disabled { opacity: .5; cursor: not-allowed; }
+    .button-secondary { border-color: var(--line); background: rgba(255, 255, 255, .035); color: var(--text); }
+    .button-danger { border-color: var(--danger); background: transparent; color: var(--danger); }
+    .full { width: 100%; }
+    .error { min-height: 20px; margin: 12px 0 0; color: var(--danger); font-size: 12px; }
+    .app-header { position: sticky; z-index: 3; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 28px; border-bottom: 1px solid var(--line); background: rgba(8, 11, 16, .86); backdrop-filter: blur(18px); }
+    .app-header h1 { margin: 0; font-size: 14px; letter-spacing: .1em; }
+    .header-actions { display: flex; align-items: center; gap: 14px; }
+    .header-actions a { font-size: 12px; }
+    .app-layout { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - 65px); }
+    .sidebar { position: sticky; top: 61px; align-self: start; min-height: calc(100vh - 65px); padding: 24px 16px; border-right: 1px solid var(--line); background: rgba(13, 18, 24, .72); }
+    .sidebar button { width: 100%; margin-bottom: 6px; padding: 12px 14px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); text-align: left; transition: .18s ease; }
+    .sidebar button[aria-current="page"] { border-color: rgba(237, 28, 36, .24); background: rgba(237, 28, 36, .12); color: var(--accent); }
+    .sidebar button:hover { background: var(--panel-light); color: var(--text); }
+    main { min-width: 0; max-width: 1600px; padding: 34px clamp(18px, 3vw, 48px); }
+    .panel-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 24px; }
+    .panel-heading h2 { margin: 0; font-size: clamp(24px, 3vw, 32px); font-weight: 750; letter-spacing: -.04em; }
+    .panel-heading p { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+    .status-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .status-chip::before { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); content: ""; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(145deg, rgba(24, 33, 42, .94), rgba(15, 20, 27, .94)); box-shadow: 0 10px 30px rgba(0, 0, 0, .14); transition: transform .18s ease, border-color .18s ease; }
+    .stat-card:hover { transform: translateY(-3px); border-color: rgba(237, 28, 36, .38); }
+    .stat-card span { display: block; color: var(--muted); font-size: 11px; }
+    .stat-card strong { display: block; margin: 7px 0 4px; color: var(--accent); font-size: 30px; line-height: 1; }
+    .stat-card small { color: var(--muted); font-size: 10px; }
+    .overview-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .quick-actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 20px; }
+    .quick-actions .small-button { min-height: 38px; padding-inline: 13px; }
+    .overview-list { display: grid; gap: 10px; }
+    .overview-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .overview-row:last-child { border-bottom: 0; }
+    .overview-row strong { display: block; margin-bottom: 3px; font-size: 12px; }
+    .overview-row span { color: var(--muted); font-size: 11px; }
+    .list-toolbar { margin: -4px 0 14px; }
+    .list-toolbar input { min-height: 36px; }
+    .columns { display: grid; grid-template-columns: minmax(260px, .75fr) minmax(0, 1.25fr); gap: 20px; align-items: start; }
+    .card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); box-shadow: 0 12px 32px rgba(0, 0, 0, .12); }
+    .card h3 { margin-bottom: 18px; font-size: 15px; }
+    .form-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+    .check-row { display: flex; align-items: center; gap: 9px; }
+    .check-row input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--accent); }
+    .check-row label { margin: 0; }
+    .item-list { display: grid; gap: 10px; }
+    .item { display: flex; justify-content: space-between; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: rgba(10, 14, 19, .72); }
+    .item h3 { margin: 0 0 4px; font-size: 14px; }
+    .item p { margin: 0; color: var(--muted); font-size: 12px; }
+    .item-actions { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 7px; }
+    .small-button { min-height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, .035); color: var(--text); font-size: 11px; transition: .18s ease; }
+    .small-button:hover { border-color: rgba(237, 28, 36, .48); background: rgba(237, 28, 36, .1); color: var(--accent); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+    td select { min-width: 145px; }
+    .monitoring-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 16px; }
+    .monitoring-toolbar .help { flex: 1 1 100%; margin: 0; }
+    .monitoring-status { margin-left: auto; color: var(--muted); font-size: 12px; }
+    .monitoring-grid { min-width: 760px; }
+    .monitoring-grid th { min-width: 180px; }
+    .monitoring-grid th:first-child, .monitoring-grid td:first-child { min-width: 48px; width: 48px; }
+    .monitoring-grid th:last-child, .monitoring-grid td:last-child { min-width: 100px; width: 100px; }
+    .monitoring-grid th input, .monitoring-grid td input { min-width: 150px; min-height: 36px; padding: 7px 9px; }
+    .monitoring-column-heading { display: flex; align-items: center; gap: 7px; }
+    .monitoring-column-heading input { min-width: 100px !important; }
+    .monitoring-column-heading button { flex: 0 0 auto; }
+    .empty { padding: 24px; border: 1px dashed var(--line); color: var(--muted); text-align: center; }
+    .toast { position: fixed; z-index: 5; right: 20px; bottom: 20px; max-width: min(460px, calc(100vw - 40px)); padding: 13px 17px; background: var(--accent); color: #ffffff; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 820px) {
+      .app-layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; min-height: auto; display: flex; gap: 5px; overflow-x: auto; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .sidebar button { width: auto; flex: 0 0 auto; margin: 0; }
+      main { padding: 20px 14px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      .app-header { padding: 13px 14px; }
+      .header-actions a { display: none; }
+      .columns { grid-template-columns: 1fr; }
+      .panel-heading { align-items: flex-start; flex-direction: column; }
+      .card { padding: 15px; }
+      .item { flex-direction: column; }
+      .overview-columns { grid-template-columns: 1fr; }
+      .stat-card { padding: 14px; }
+      .stat-card strong { font-size: 25px; }
+    }
+  </style>
+</head>
+<body>
+  <section class="login-wrap" id="login-view">
+    <form class="login-card" id="login-form">
+      <p class="brand">ESPORTS SRLS / ADMIN</p>
+      <h1>Accedi al pannello</h1>
+      <p class="muted">Gestisci notizie, catalogo, community e ordini.</p>
+      <div class="field">
+        <label for="admin-password">Password amministratore</label>
+        <input id="admin-password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="button full" type="submit">Accedi</button>
+      <p class="error" id="login-error" role="alert"></p>
+      <p class="help">Le credenziali sono impostate quando avvii il server.</p>
+    </form>
+  </section>
+
+  <div id="dashboard" hidden>
+    <header class="app-header">
+      <h1>ESPORTS SRLS <span class="muted">/ ADMIN</span></h1>
+      <div class="header-actions">
+        <a href="/" target="_blank" rel="noopener noreferrer">Apri il sito ↗</a>
+        <button class="button button-secondary" id="logout-button" type="button">Esci</button>
+      </div>
+    </header>
+    <div class="app-layout">
+      <nav class="sidebar" aria-label="Sezioni amministrazione">
+        <button type="button" data-section="overview" aria-current="page">Panoramica</button>
+        <button type="button" data-section="posts">Blog e notizie</button>
+        <button type="button" data-section="products">Prodotti</button>
+        <button type="button" data-section="community">Community</button>
+        <button type="button" data-section="orders">Ordini</button>
+        <button type="button" data-section="monitoring">Monitoraggio</button>
+      </nav>
+      <main>
+        <section id="overview-panel">
+          <div class="panel-heading">
+            <div><h2>Panoramica</h2><p>Un riepilogo rapido del tuo negozio e delle attività recenti.</p></div>
+            <span class="status-chip">Database collegato</span>
+          </div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Prodotti a catalogo</span><strong id="metric-products">—</strong><small>Articoli disponibili nello shop</small></article>
+            <article class="stat-card"><span>Articoli pubblicati</span><strong id="metric-posts">—</strong><small id="metric-drafts">Bozze: —</small></article>
+            <article class="stat-card"><span>Ordini totali</span><strong id="metric-orders">—</strong><small>Richieste ricevute dal checkout</small></article>
+            <article class="stat-card"><span>Ordini in attesa</span><strong id="metric-pending">—</strong><small>Da verificare o preparare</small></article>
+            <article class="stat-card"><span>Sessioni online</span><strong id="metric-sessions">—</strong><small id="analytics-updated">Aggiornamento ogni 5 secondi</small></article>
+            <article class="stat-card"><span>Visite totali</span><strong id="metric-pageviews">—</strong><small>Visite registrate dal sito</small></article>
+          </div>
+          <div class="card">
+            <h3>Azioni rapide</h3>
+            <div class="quick-actions">
+              <button class="small-button" type="button" data-open-section="posts">＋ Nuova notizia</button>
+              <button class="small-button" type="button" data-open-section="products">＋ Nuovo prodotto</button>
+              <button class="small-button" type="button" data-open-section="community">Modifica Community</button>
+              <button class="small-button" type="button" data-open-section="orders">Controlla ordini</button>
+            </div>
+          </div>
+          <div class="overview-columns">
+            <div class="card"><h3>Ordini recenti</h3><div class="overview-list" id="overview-orders"></div></div>
+            <div class="card"><h3>Articoli recenti</h3><div class="overview-list" id="overview-posts"></div></div>
+          </div>
+        </section>
+
+        <section id="posts-panel" hidden>
+          <div class="panel-heading"><div><h2>Blog e notizie</h2><p>Crea, modifica e pubblica gli articoli del sito.</p></div></div>
+          <div class="columns">
+            <form class="card" id="post-form">
+              <h3 id="post-form-title">Nuovo articolo</h3>
+              <input id="post-id" type="hidden">
+              <div class="field"><label for="post-title">Titolo</label><input id="post-title" maxlength="180" required></div>
+              <div class="field"><label for="post-category">Categoria</label><input id="post-category" maxlength="60" required></div>
+              <div class="field"><label for="post-summary">Sommario</label><textarea id="post-summary" maxlength="500" required></textarea></div>
+              <div class="field"><label for="post-body">Testo articolo</label><textarea id="post-body" maxlength="12000" required></textarea></div>
+              <div class="field"><label for="post-image">URL immagine (http/https)</label><input id="post-image" type="url" required></div>
+              <div class="field"><label for="post-date">Data pubblicazione</label><input id="post-date" type="date" required></div>
+              <div class="field check-row"><input id="post-published" type="checkbox"><label for="post-published">Pubblicato sul sito</label></div>
+              <div class="form-actions"><button class="button" type="submit">Salva articolo</button><button class="button button-secondary" id="post-reset" type="button">Annulla</button></div>
+            </form>
+            <div class="card"><h3>Articoli</h3><div class="list-toolbar"><input id="post-search" type="search" placeholder="Cerca titolo o categoria..." aria-label="Cerca articoli"></div><div class="item-list" id="post-list"></div></div>
+          </div>
+        </section>
+
+        <section id="products-panel" hidden>
+          <div class="panel-heading"><div><h2>Catalogo prodotti</h2><p>Aggiorna prezzi, descrizioni e immagini della vetrina.</p></div></div>
+          <div class="columns">
+            <form class="card" id="product-form">
+              <h3 id="product-form-title">Nuovo prodotto</h3>
+              <input id="product-id" type="hidden">
+              <div class="field"><label for="product-name">Nome prodotto</label><input id="product-name" maxlength="120" required></div>
+              <div class="field"><label for="product-detail">Dettaglio</label><input id="product-detail" maxlength="200" required></div>
+              <div class="field"><label for="product-category">Categoria</label><input id="product-category" maxlength="60" required></div>
+              <div class="field"><label for="product-price">Prezzo (€)</label><input id="product-price" type="number" min="0" max="100000" step="0.01" required></div>
+              <div class="field"><label for="product-tag">Etichetta (facoltativa)</label><input id="product-tag" maxlength="60"></div>
+              <div class="field"><label for="product-image">URL immagine (http/https)</label><input id="product-image" type="url" required></div>
+              <div class="field"><label for="product-alt">Testo alternativo immagine</label><input id="product-alt" maxlength="200" required></div>
+              <div class="form-actions"><button class="button" type="submit">Salva prodotto</button><button class="button button-secondary" id="product-reset" type="button">Annulla</button></div>
+            </form>
+            <div class="card"><h3>Prodotti</h3><div class="list-toolbar"><input id="product-search" type="search" placeholder="Cerca prodotto o categoria..." aria-label="Cerca prodotti"></div><div class="item-list" id="product-list"></div></div>
+          </div>
+        </section>
+
+        <section id="community-panel" hidden>
+          <div class="panel-heading"><div><h2>Community</h2><p>Modifica il testo e il collegamento Discord del sito.</p></div></div>
+          <form class="card" id="community-form">
+            <div class="field"><label for="community-kicker">Sottotitolo</label><input id="community-kicker" maxlength="120" required></div>
+            <div class="field"><label for="community-headline">Titolo</label><input id="community-headline" maxlength="180" required></div>
+            <div class="field"><label for="community-body">Descrizione</label><textarea id="community-body" maxlength="1200" required></textarea></div>
+            <div class="field"><label for="community-discord">Link invito Discord</label><input id="community-discord" type="url" required></div>
+            <button class="button" type="submit">Salva contenuti</button>
+          </form>
+        </section>
+
+        <section id="orders-panel" hidden>
+          <div class="panel-heading"><div><h2>Ordini</h2><p>Consulta gli ordini ricevuti e aggiorna il loro stato.</p></div></div>
+          <div class="card table-wrap" id="orders-table"></div>
+          <p class="help">Il checkout registra richieste d'ordine; i pagamenti non sono ancora collegati.</p>
+        </section>
+
+        <section id="monitoring-panel" hidden>
+          <div class="panel-heading"><div><h2>Monitoraggio</h2><p>Crea una tabella personalizzata e modifica righe e colonne direttamente nelle celle.</p></div></div>
+          <div class="card">
+            <div class="monitoring-toolbar">
+              <button class="button button-secondary" id="monitoring-add-column" type="button">＋ Colonna</button>
+              <button class="button button-secondary" id="monitoring-add-row" type="button">＋ Riga</button>
+              <button class="button button-secondary" id="monitoring-export" type="button">Esporta CSV</button>
+              <button class="button" id="monitoring-save" type="button">Salva tabella</button>
+              <span class="monitoring-status" id="monitoring-status" role="status">Caricamento tabella…</span>
+              <p class="help">Massimo 20 colonne, 500 righe e 5000 caratteri per cella. L’esportazione CSV è compatibile con Excel.</p>
+            </div>
+            <div class="table-wrap" id="monitoring-table"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    let csrfToken = "";
+    let posts = [];
+    let products = [];
+    let monitoring = { columns: [], rows: [] };
+    let toastTimer;
+    let analyticsTimer;
+    const loginView = document.getElementById("login-view");
+    const dashboard = document.getElementById("dashboard");
+    const toast = document.getElementById("toast");
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    async function request(url, options = {}) {
+      const method = options.method || "GET";
+      const headers = { ...(options.headers || {}) };
+      if (options.body !== undefined) headers["Content-Type"] = "application/json";
+      if (!["GET", "HEAD"].includes(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+      const response = await fetch(url, {
+        ...options,
+        method,
+        headers,
+        credentials: "same-origin"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Richiesta non riuscita (${response.status}).`);
+      return data;
+    }
+
+    function notify(message, error = false) {
+      toast.textContent = message;
+      toast.style.background = error ? "var(--danger)" : "var(--accent)";
+      toast.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("visible"), 3000);
+    }
+
+    function showDashboard() {
+      loginView.hidden = true;
+      dashboard.hidden = false;
+    }
+
+    function showLogin() {
+      dashboard.hidden = true;
+      loginView.hidden = false;
+      csrfToken = "";
+    }
+
+    function today() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function renderPostList() {
+      const query = document.getElementById("post-search").value.trim().toLocaleLowerCase("it");
+      const filtered = posts.filter(post => `${post.title} ${post.category}`.toLocaleLowerCase("it").includes(query));
+      const list = document.getElementById("post-list");
+      list.innerHTML = filtered.length ? filtered.map(post => `
+        <article class="item">
+          <div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.category)} · ${escapeHtml(post.date)} · ${post.published ? "Pubblicato" : "Bozza"}</p></div>
+          <div class="item-actions"><button class="small-button" type="button" data-edit-post="${post.id}">Modifica</button><button class="small-button" type="button" data-delete-post="${post.id}">Elimina</button></div>
+        </article>`).join("") : '<p class="empty">Nessun articolo presente.</p>';
+    }
+
+    async function loadPosts() {
+      posts = await request("/api/admin/posts");
+      renderPostList();
+    }
+
+    function renderProductList() {
+      const query = document.getElementById("product-search").value.trim().toLocaleLowerCase("it");
+      const filtered = products.filter(product => `${product.name} ${product.category}`.toLocaleLowerCase("it").includes(query));
+      const list = document.getElementById("product-list");
+      list.innerHTML = filtered.length ? filtered.map(product => `
+        <article class="item">
+          <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.category)} · ${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(product.price)}</p></div>
+          <div class="item-actions"><button class="small-button" type="button" data-edit-product="${product.id}">Modifica</button><button class="small-button" type="button" data-delete-product="${product.id}">Elimina</button></div>
+        </article>`).join("") : '<p class="empty">Nessun prodotto presente.</p>';
+    }
+
+    async function loadProducts() {
+      products = await request("/api/admin/products");
+      renderProductList();
+    }
+
+    async function loadCommunity() {
+      const community = await request("/api/admin/community");
+      document.getElementById("community-kicker").value = community.kicker;
+      document.getElementById("community-headline").value = community.headline;
+      document.getElementById("community-body").value = community.body;
+      document.getElementById("community-discord").value = community.discordUrl;
+    }
+
+    async function loadOrders() {
+      const orders = await request("/api/admin/orders");
+      const root = document.getElementById("orders-table");
+      if (!orders.length) {
+        root.innerHTML = '<p class="empty">Non ci sono ancora ordini.</p>';
+        return;
+      }
+      root.innerHTML = `<table><thead><tr><th>Ordine</th><th>Cliente</th><th>Articoli</th><th>Totale</th><th>Stato</th></tr></thead><tbody>${orders.map(order => `
+        <tr>
+          <td>${escapeHtml(order.orderNumber)}<br><span class="muted">${escapeHtml(new Date(order.createdAt).toLocaleString("it-IT"))}</span></td>
+          <td>${escapeHtml(order.name)}<br>${escapeHtml(order.email)}<br>${escapeHtml(order.address)}</td>
+          <td>${order.items.map(item => `${escapeHtml(item.name)} × ${item.quantity}`).join("<br>")}</td>
+          <td>${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(order.subtotal)}</td>
+          <td><select data-order-status="${order.id}">${["In attesa", "Pagato", "In preparazione", "Spedito", "Annullato"].map(status => `<option${status === order.status ? " selected" : ""}>${status}</option>`).join("")}</select></td>
+        </tr>`).join("")}</tbody></table>`;
+    }
+
+    function renderMonitoring() {
+        const root = document.getElementById("monitoring-table");
+        root.innerHTML = `<table class="monitoring-grid">
+          <thead><tr><th>#</th>${monitoring.columns.map(column => `
+            <th><div class="monitoring-column-heading">
+              <input type="text" maxlength="80" aria-label="Nome colonna" data-monitor-column="${escapeHtml(column.id)}" value="${escapeHtml(column.name)}">
+              <button class="small-button" type="button" data-delete-monitor-column="${escapeHtml(column.id)}" aria-label="Rimuovi colonna">×</button>
+            </div></th>`).join("")}<th>Riga</th></tr></thead>
+          <tbody>${monitoring.rows.map((row, index) => `<tr>
+            <th scope="row">${index + 1}</th>
+            ${monitoring.columns.map(column => `<td><input type="text" maxlength="5000" aria-label="${escapeHtml(column.name)}, riga ${index + 1}" data-monitor-row="${escapeHtml(row.id)}" data-monitor-cell="${escapeHtml(column.id)}" value="${escapeHtml(row.cells[column.id] || "")}"></td>`).join("")}
+            <td><button class="small-button" type="button" data-delete-monitor-row="${escapeHtml(row.id)}">Rimuovi</button></td>
+          </tr>`).join("")}</tbody>
+        </table>`;
+    }
+
+    function setMonitoringDirty() {
+        document.getElementById("monitoring-status").textContent = "Modifiche non salvate";
+    }
+
+    async function loadMonitoring() {
+        monitoring = await request("/api/admin/monitoring");
+        renderMonitoring();
+        document.getElementById("monitoring-status").textContent = `Salvato alle ${new Date(monitoring.updatedAt).toLocaleTimeString("it-IT")}`;
+    }
+
+    async function saveMonitoring() {
+        const button = document.getElementById("monitoring-save");
+        button.disabled = true;
+        try {
+          const result = await request("/api/admin/monitoring", {
+            method: "PUT",
+            body: JSON.stringify({ columns: monitoring.columns, rows: monitoring.rows })
+          });
+          monitoring.updatedAt = result.updatedAt;
+          document.getElementById("monitoring-status").textContent = `Salvato alle ${new Date(result.updatedAt).toLocaleTimeString("it-IT")}`;
+          notify("Tabella salvata.");
+        } catch (error) {
+          document.getElementById("monitoring-status").textContent = "Errore nel salvataggio";
+          notify(error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+    }
+
+    function exportMonitoringCsv() {
+        const rows = [
+          monitoring.columns.map(column => column.name),
+          ...monitoring.rows.map(row => monitoring.columns.map(column => row.cells[column.id] || ""))
+        ];
+        const csvCell = value => {
+          const text = String(value ?? "");
+          const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
+          return `"${safeText.replace(/"/g, '""')}"`;
+        };
+        const csv = `\uFEFF${rows.map(row => row.map(csvCell).join(";")).join("\r\n")}`;
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "monitoraggio-esports.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function loadOverview() {
+      const [overviewProducts, overviewPosts, orders, analytics] = await Promise.all([
+        request("/api/admin/products"),
+        request("/api/admin/posts"),
+        request("/api/admin/orders"),
+        request("/api/admin/analytics")
+      ]);
+      const publishedPosts = overviewPosts.filter(post => post.published).length;
+      const pendingOrders = orders.filter(order => order.status === "In attesa").length;
+      document.getElementById("metric-products").textContent = overviewProducts.length;
+      document.getElementById("metric-posts").textContent = publishedPosts;
+      document.getElementById("metric-drafts").textContent = `Bozze: ${overviewPosts.length - publishedPosts}`;
+      document.getElementById("metric-orders").textContent = orders.length;
+      document.getElementById("metric-pending").textContent = pendingOrders;
+      updateAnalyticsMetrics(analytics);
+      document.getElementById("overview-orders").innerHTML = orders.length ? orders.slice(0, 5).map(order => `
+        <div class="overview-row">
+          <div><strong>${escapeHtml(order.orderNumber)}</strong><span>${escapeHtml(order.name)} · ${escapeHtml(new Date(order.createdAt).toLocaleDateString("it-IT"))}</span></div>
+          <span>${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(order.subtotal)}<br>${escapeHtml(order.status)}</span>
+        </div>`).join("") : '<p class="muted">Nessun ordine ricevuto.</p>';
+      document.getElementById("overview-posts").innerHTML = overviewPosts.length ? overviewPosts.slice(0, 5).map(post => `
+        <div class="overview-row">
+          <div><strong>${escapeHtml(post.title)}</strong><span>${escapeHtml(post.category)} · ${escapeHtml(post.date)}</span></div>
+          <span>${post.published ? "Pubblicato" : "Bozza"}</span>
+        </div>`).join("") : '<p class="muted">Nessun articolo presente.</p>';
+    }
+
+    function updateAnalyticsMetrics(analytics) {
+      document.getElementById("metric-sessions").textContent = analytics.activeSessions;
+      document.getElementById("metric-pageviews").textContent = new Intl.NumberFormat("it-IT").format(analytics.totalPageViews);
+      document.getElementById("analytics-updated").textContent = `Aggiornato alle ${new Date(analytics.updatedAt).toLocaleTimeString("it-IT")}`;
+    }
+
+    async function loadAnalytics() {
+      const analytics = await request("/api/admin/analytics");
+      updateAnalyticsMetrics(analytics);
+    }
+
+    function startAnalyticsPolling() {
+      clearInterval(analyticsTimer);
+      loadAnalytics().catch(() => {
+        document.getElementById("analytics-updated").textContent = "Connessione live non disponibile";
+      });
+      analyticsTimer = setInterval(() => {
+        loadAnalytics().catch(() => {
+          document.getElementById("analytics-updated").textContent = "Connessione live non disponibile";
+        });
+      }, 5000);
+    }
+
+    async function loadSection(section) {
+      if (section === "overview") await loadOverview();
+      if (section === "posts") await loadPosts();
+      if (section === "products") await loadProducts();
+      if (section === "community") await loadCommunity();
+      if (section === "orders") await loadOrders();
+      if (section === "monitoring") await loadMonitoring();
+    }
+
+    async function navigateToSection(section) {
+      document.querySelectorAll(".sidebar button").forEach(button => {
+        if (button.dataset.section === section) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+      document.querySelectorAll("main > section").forEach(panel => {
+        panel.hidden = panel.id !== `${section}-panel`;
+      });
+      try {
+        await loadSection(section);
+      } catch (error) {
+        notify(error.message, true);
+      }
+    }
+
+    function resetPostForm() {
+      document.getElementById("post-form").reset();
+      document.getElementById("post-id").value = "";
+      document.getElementById("post-date").value = today();
+      document.getElementById("post-form-title").textContent = "Nuovo articolo";
+    }
+
+    function resetProductForm() {
+      document.getElementById("product-form").reset();
+      document.getElementById("product-id").value = "";
+      document.getElementById("product-form-title").textContent = "Nuovo prodotto";
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const error = document.getElementById("login-error");
+      error.textContent = "";
+      try {
+        const result = await request("/api/admin/login", {
+          method: "POST",
+          body: JSON.stringify({ password: document.getElementById("admin-password").value })
+        });
+        csrfToken = result.csrfToken;
+        document.getElementById("admin-password").value = "";
+        showDashboard();
+        await navigateToSection("overview");
+        startAnalyticsPolling();
+      } catch (requestError) {
+        error.textContent = requestError.message;
+      }
+    });
+
+    document.querySelectorAll(".sidebar button").forEach(button => {
+      button.addEventListener("click", () => navigateToSection(button.dataset.section));
+    });
+
+    document.querySelectorAll("[data-open-section]").forEach(button => {
+      button.addEventListener("click", () => {
+        const section = button.dataset.openSection;
+        if (section === "posts") resetPostForm();
+        if (section === "products") resetProductForm();
+        navigateToSection(section);
+      });
+    });
+
+    document.getElementById("post-search").addEventListener("input", renderPostList);
+    document.getElementById("product-search").addEventListener("input", renderProductList);
+
+    document.getElementById("post-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const id = document.getElementById("post-id").value;
+      const post = {
+        title: document.getElementById("post-title").value,
+        category: document.getElementById("post-category").value,
+        summary: document.getElementById("post-summary").value,
+        body: document.getElementById("post-body").value,
+        image: document.getElementById("post-image").value,
+        date: document.getElementById("post-date").value,
+        published: document.getElementById("post-published").checked
+      };
+      try {
+        await request(id ? `/api/admin/posts/${id}` : "/api/admin/posts", { method: id ? "PUT" : "POST", body: JSON.stringify(post) });
+        resetPostForm();
+        await loadPosts();
+        notify("Articolo salvato.");
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("post-list").addEventListener("click", async event => {
+      const editButton = event.target.closest("[data-edit-post]");
+      const deleteButton = event.target.closest("[data-delete-post]");
+      if (editButton) {
+        const post = posts.find(item => item.id === Number(editButton.dataset.editPost));
+        if (!post) return;
+        document.getElementById("post-id").value = post.id;
+        document.getElementById("post-title").value = post.title;
+        document.getElementById("post-category").value = post.category;
+        document.getElementById("post-summary").value = post.summary;
+        document.getElementById("post-body").value = post.body;
+        document.getElementById("post-image").value = post.image;
+        document.getElementById("post-date").value = post.date;
+        document.getElementById("post-published").checked = post.published;
+        document.getElementById("post-form-title").textContent = "Modifica articolo";
+        document.getElementById("post-title").focus();
+      }
+      if (deleteButton && window.confirm("Eliminare questo articolo?")) {
+        try {
+          await request(`/api/admin/posts/${deleteButton.dataset.deletePost}`, { method: "DELETE" });
+          await loadPosts();
+          notify("Articolo eliminato.");
+        } catch (error) { notify(error.message, true); }
+      }
+    });
+
+    document.getElementById("product-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const id = document.getElementById("product-id").value;
+      const product = {
+        name: document.getElementById("product-name").value,
+        detail: document.getElementById("product-detail").value,
+        category: document.getElementById("product-category").value,
+        price: document.getElementById("product-price").value,
+        tag: document.getElementById("product-tag").value,
+        image: document.getElementById("product-image").value,
+        alt: document.getElementById("product-alt").value
+      };
+      try {
+        await request(id ? `/api/admin/products/${id}` : "/api/admin/products", { method: id ? "PUT" : "POST", body: JSON.stringify(product) });
+        resetProductForm();
+        await loadProducts();
+        notify("Prodotto salvato.");
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("product-list").addEventListener("click", async event => {
+      const editButton = event.target.closest("[data-edit-product]");
+      const deleteButton = event.target.closest("[data-delete-product]");
+      if (editButton) {
+        const product = products.find(item => item.id === Number(editButton.dataset.editProduct));
+        if (!product) return;
+        document.getElementById("product-id").value = product.id;
+        document.getElementById("product-name").value = product.name;
+        document.getElementById("product-detail").value = product.detail;
+        document.getElementById("product-category").value = product.category;
+        document.getElementById("product-price").value = product.price;
+        document.getElementById("product-tag").value = product.tag;
+        document.getElementById("product-image").value = product.image;
+        document.getElementById("product-alt").value = product.alt;
+        document.getElementById("product-form-title").textContent = "Modifica prodotto";
+        document.getElementById("product-name").focus();
+      }
+      if (deleteButton && window.confirm("Eliminare questo prodotto dal catalogo?")) {
+        try {
+          await request(`/api/admin/products/${deleteButton.dataset.deleteProduct}`, { method: "DELETE" });
+          await loadProducts();
+          notify("Prodotto eliminato.");
+        } catch (error) { notify(error.message, true); }
+      }
+    });
+
+    document.getElementById("community-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const community = {
+        kicker: document.getElementById("community-kicker").value,
+        headline: document.getElementById("community-headline").value,
+        body: document.getElementById("community-body").value,
+        discordUrl: document.getElementById("community-discord").value
+      };
+      try {
+        await request("/api/admin/community", { method: "PUT", body: JSON.stringify(community) });
+        notify("Contenuti Community aggiornati.");
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("orders-table").addEventListener("change", async event => {
+      const select = event.target.closest("[data-order-status]");
+      if (!select) return;
+      try {
+        await request(`/api/admin/orders/${select.dataset.orderStatus}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: select.value })
+        });
+        notify("Stato ordine aggiornato.");
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("monitoring-table").addEventListener("input", event => {
+      const columnId = event.target.dataset.monitorColumn;
+      const rowId = event.target.dataset.monitorRow;
+      if (columnId) {
+        const column = monitoring.columns.find(item => item.id === columnId);
+        if (column) column.name = event.target.value;
+      } else if (rowId) {
+        const row = monitoring.rows.find(item => item.id === rowId);
+        if (row) row.cells[event.target.dataset.monitorCell] = event.target.value;
+      } else {
+        return;
+      }
+      setMonitoringDirty();
+    });
+
+    document.getElementById("monitoring-table").addEventListener("click", event => {
+      const deleteColumn = event.target.closest("[data-delete-monitor-column]");
+      const deleteRow = event.target.closest("[data-delete-monitor-row]");
+      if (deleteColumn) {
+        if (monitoring.columns.length <= 1) {
+          notify("La tabella deve contenere almeno una colonna.", true);
+          return;
+        }
+        const columnId = deleteColumn.dataset.deleteMonitorColumn;
+        monitoring.columns = monitoring.columns.filter(column => column.id !== columnId);
+        monitoring.rows.forEach(row => delete row.cells[columnId]);
+        renderMonitoring();
+        setMonitoringDirty();
+      }
+      if (deleteRow) {
+        monitoring.rows = monitoring.rows.filter(row => row.id !== deleteRow.dataset.deleteMonitorRow);
+        renderMonitoring();
+        setMonitoringDirty();
+      }
+    });
+
+    document.getElementById("monitoring-add-column").addEventListener("click", () => {
+      if (monitoring.columns.length >= 20) {
+        notify("Puoi aggiungere al massimo 20 colonne.", true);
+        return;
+      }
+      const id = `column-${crypto.randomUUID()}`;
+      monitoring.columns.push({ id, name: "Nuova colonna" });
+      monitoring.rows.forEach(row => { row.cells[id] = ""; });
+      renderMonitoring();
+      setMonitoringDirty();
+    });
+
+    document.getElementById("monitoring-add-row").addEventListener("click", () => {
+      if (monitoring.rows.length >= 500) {
+        notify("Puoi aggiungere al massimo 500 righe.", true);
+        return;
+      }
+      const cells = {};
+      monitoring.columns.forEach(column => { cells[column.id] = ""; });
+      monitoring.rows.push({ id: `row-${crypto.randomUUID()}`, cells });
+      renderMonitoring();
+      setMonitoringDirty();
+    });
+
+    document.getElementById("monitoring-save").addEventListener("click", saveMonitoring);
+    document.getElementById("monitoring-export").addEventListener("click", exportMonitoringCsv);
+
+    document.getElementById("post-reset").addEventListener("click", resetPostForm);
+    document.getElementById("product-reset").addEventListener("click", resetProductForm);
+    document.getElementById("logout-button").addEventListener("click", async () => {
+      clearInterval(analyticsTimer);
+      try { await request("/api/admin/logout", { method: "POST", body: "{}" }); }
+      catch (error) { notify(error.message, true); }
+      showLogin();
+    });
+
+    (async function restoreSession() {
+      try {
+        const session = await request("/api/admin/session");
+        if (session.authenticated) {
+          csrfToken = session.csrfToken;
+          showDashboard();
+          await navigateToSection("overview");
+          startAnalyticsPolling();
+        }
+      } catch (error) {
+        document.getElementById("login-error").textContent = `Impossibile contattare il server: ${error.message}`;
+      }
+      document.getElementById("post-date").value = today();
+    })();
+  </script>
+</body>
+</html>

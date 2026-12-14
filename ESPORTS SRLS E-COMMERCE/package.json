@@ -1,0 +1,14 @@
+{
+  "name": "esports-srls",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ESPORTS SRLS storefront, admin and Stripe checkout",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test server.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
