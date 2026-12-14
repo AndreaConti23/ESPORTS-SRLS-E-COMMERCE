@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: esports-srls
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/public
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: HOST
+        value: 0.0.0.0
+      - key: ESPORTS_ADMIN_PASSWORD
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: ESPORTS_DB_PATH
+        value: /var/data/esports.db
+      - key: SITE_URL
+        value: https://esportssrls.com
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+    disk:
+      name: esports-data
+      mountPath: /var/data
+      sizeGB: 1

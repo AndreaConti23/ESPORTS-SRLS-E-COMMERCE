@@ -1,0 +1,6 @@
+esports.db
+node_modules/
+.env
+.esports-server.pid
+.esports-admin-credential.xml
+esports-server.log

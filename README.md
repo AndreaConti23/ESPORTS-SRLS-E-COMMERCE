@@ -1,0 +1,64 @@
+# ESPORTS SRLS: sito e pannello admin
+
+## Avvio locale
+
+Serve Node.js 22.5 o superiore, con il modulo SQLite integrato.
+
+1. Apri PowerShell nella cartella del progetto.
+2. Avvia `powershell -ExecutionPolicy Bypass -File .\run-admin.ps1`.
+3. Inserisci una password amministratore di almeno 12 caratteri.
+4. Apri `http://127.0.0.1:8000` per il sito oppure `http://127.0.0.1:8000/admin` per il pannello.
+
+Per un avvio rapido senza terminale puoi usare PowerShell:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+cd "C:\Users\acont\Downloads\ESPORTS SRLS E-COMMERCE"
+.\start-esports.ps1
+```
+
+Lo script chiede la password amministratore una volta, avvia il server in background e apre sito e pannello. Per fermarlo usa `.\stop-esports.ps1`.
+
+## Avvio automatico dopo l'accensione
+
+In PowerShell esegui una sola volta:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+cd "C:\Users\acont\Downloads\ESPORTS SRLS E-COMMERCE"
+.\setup-auto-start.ps1
+```
+
+Verrà creata un'attività Windows che avvia il server dopo l'accesso. La password viene salvata criptata per il tuo account Windows.
+Il sito non diventa pubblico spegnendo o riavviando il PC: `127.0.0.1` resta accessibile solo da quel computer.
+Per rimuovere l'avvio automatico usa `.\remove-auto-start.ps1`.
+
+Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nella cartella del progetto; non eliminarlo se vuoi conservare catalogo, articoli e ordini.
+
+## Funzioni disponibili
+
+- Creazione, modifica, pubblicazione e rimozione di articoli.
+- Gestione del catalogo prodotti e dei prezzi.
+- Modifica dei testi della community e del link Discord.
+- Consultazione degli ordini e aggiornamento del loro stato.
+- Sezione Monitoraggio con righe e colonne personalizzabili, salvataggio su SQLite ed esportazione CSV compatibile con Excel.
+- Visite totali persistenti e sessioni attive aggiornate nella dashboard ogni 5 secondi.
+- Gli articoli pubblicati, il catalogo e i contenuti community vengono letti dal sito dal database.
+
+Il conteggio visite usa un identificativo casuale temporaneo per scheda, non salva indirizzi IP e considera le sessioni attive scadute dopo 30 secondi senza heartbeat. Una sessione corrisponde a una scheda del browser, non necessariamente a una persona.
+
+## Pubblicazione su Render con Stripe
+
+Il progetto include `render.yaml` per creare un servizio Node.js con disco persistente da 1 GB e HTTPS.
+
+Dominio selezionato: `esportssrls.com`.
+
+1. Crea un repository Git con i file della cartella permanente.
+2. In Render seleziona **New > Blueprint** e collega il repository.
+3. Imposta `SITE_URL` con l'URL pubblico HTTPS definitivo.
+4. In Stripe crea o usa un account, poi configura una chiave segreta in modalità test (`STRIPE_SECRET_KEY`).
+5. Imposta un endpoint webhook Stripe verso `https://DOMINIO/api/stripe/webhook` e inserisci il segreto restituito in `STRIPE_WEBHOOK_SECRET`.
+6. Configura l'evento `checkout.session.completed`.
+7. Prima dell'avvio commerciale sostituisci la chiave test con la chiave live e verifica account Stripe, privacy, condizioni di vendita e spedizioni.
+
+Il database resta sul disco persistente configurato in `/var/data/esports.db`. Conserva backup prima di deploy e modifiche. Stripe gestisce il pagamento; l'ordine viene registrato come pagato dal webhook dopo la conferma Stripe.
