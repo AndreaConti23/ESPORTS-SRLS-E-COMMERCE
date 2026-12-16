@@ -87,7 +87,64 @@ function createDatabase(dbPath) {
       rows_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS store_settings (
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      shipping_fee_cents INTEGER NOT NULL DEFAULT 0,
+      free_shipping_threshold_cents INTEGER NOT NULL DEFAULT 0,
+      promo_banner_enabled INTEGER NOT NULL DEFAULT 0,
+      promo_banner_text TEXT NOT NULL DEFAULT '',
+      contact_email TEXT NOT NULL DEFAULT '',
+      contact_phone TEXT NOT NULL DEFAULT '',
+      seo_title TEXT NOT NULL DEFAULT 'ESPORTS SRLS — Gear da competizione',
+      seo_description TEXT NOT NULL DEFAULT 'Gear e abbigliamento e-sports per portare il tuo game al livello successivo.'
+    );
+    CREATE TABLE IF NOT EXISTS coupons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      discount_type TEXT NOT NULL CHECK(discount_type IN ('percent', 'fixed')),
+      discount_value INTEGER NOT NULL,
+      minimum_subtotal_cents INTEGER NOT NULL DEFAULT 0,
+      usage_limit INTEGER NOT NULL DEFAULT 0,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      reserved_count INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      stripe_coupon_id TEXT
+    );
+    CREATE TABLE IF NOT EXISTS checkout_reservations (
+      order_number TEXT PRIMARY KEY,
+      stripe_session_id TEXT,
+      items_json TEXT NOT NULL,
+      coupon_id INTEGER,
+      coupon_code TEXT NOT NULL DEFAULT '',
+      subtotal_cents INTEGER NOT NULL,
+      shipping_cents INTEGER NOT NULL DEFAULT 0,
+      discount_cents INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL
+    );
   `);
+
+  const ensureColumn = (table, column, definition) => {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+    if (!columns.some(item => item.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  };
+  ensureColumn("products", "stock_quantity", "INTEGER NOT NULL DEFAULT -1");
+  ensureColumn("products", "low_stock_threshold", "INTEGER NOT NULL DEFAULT 5");
+  ensureColumn("posts", "seo_title", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("posts", "seo_description", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("orders", "shipping_cents", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn("orders", "discount_cents", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn("orders", "coupon_code", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("orders", "tracking_carrier", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("orders", "tracking_number", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("orders", "paid_at", "TEXT");
+  db.prepare("UPDATE orders SET paid_at = created_at WHERE paid_at IS NULL AND status IN ('Pagato', 'In preparazione', 'Spedito')").run();
+  db.prepare("INSERT OR IGNORE INTO store_settings (id, free_shipping_threshold_cents, promo_banner_enabled, promo_banner_text) VALUES (1, 9900, 1, ?)")
+    .run("Spedizione gratuita da 99€ · Gear pronto per il prossimo match");
 
   if (db.prepare("SELECT COUNT(*) AS count FROM products").get().count === 0) {
     const insert = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text) VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -122,7 +179,9 @@ function publicProduct(row) {
     price: row.price_cents / 100,
     tag: row.tag,
     image: row.image_url,
-    alt: row.alt_text
+    alt: row.alt_text,
+    stockQuantity: row.stock_quantity >= 0 ? row.stock_quantity : null,
+    lowStockThreshold: row.low_stock_threshold
   };
 }
 
@@ -135,8 +194,27 @@ function publicPost(row) {
     body: row.body,
     image: row.image_url,
     date: row.published_at,
-    published: Boolean(row.published)
+    published: Boolean(row.published),
+    seoTitle: row.seo_title || row.title,
+    seoDescription: row.seo_description || row.summary,
+    url: `/blog/${row.id}/${slugify(row.title)}`
   };
+}
+
+function slugify(value) {
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 100) || "articolo";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
 }
 
 function validImageUrl(value) {
@@ -154,6 +232,12 @@ function requireText(value, label, maxLength) {
     throw new HttpError(400, `${label} non valido.`);
   }
   return value.trim();
+}
+
+function validDateOnly(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
 
 class HttpError extends Error {
@@ -264,9 +348,22 @@ function createAppServer(options = {}) {
   }
 
   function productInput(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Dati prodotto non validi.");
     const price = Number(value.price);
     if (!Number.isFinite(price) || price < 0 || price > 100000) throw new HttpError(400, "Prezzo non valido.");
     if (!validImageUrl(value.image)) throw new HttpError(400, "Inserisci un URL immagine http o https valido.");
+    const stockQuantity = value.stockQuantity === "" || value.stockQuantity === null || value.stockQuantity === undefined
+      ? -1
+      : Number(value.stockQuantity);
+    const lowStockThreshold = value.lowStockThreshold === "" || value.lowStockThreshold === null || value.lowStockThreshold === undefined
+      ? 5
+      : Number(value.lowStockThreshold);
+    if (!Number.isInteger(stockQuantity) || stockQuantity < -1 || stockQuantity > 1000000) {
+      throw new HttpError(400, "La quantità a magazzino deve essere un numero intero non negativo o vuoto.");
+    }
+    if (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || lowStockThreshold > 1000000) {
+      throw new HttpError(400, "La soglia scorte deve essere un numero intero non negativo.");
+    }
     return {
       name: requireText(value.name, "Nome prodotto", 120),
       detail: requireText(value.detail, "Dettaglio prodotto", 200),
@@ -274,15 +371,18 @@ function createAppServer(options = {}) {
       priceCents: Math.round(price * 100),
       tag: typeof value.tag === "string" ? value.tag.trim().slice(0, 60) : "",
       image: value.image,
-      alt: requireText(value.alt, "Testo alternativo", 200)
+      alt: requireText(value.alt, "Testo alternativo", 200),
+      stockQuantity,
+      lowStockThreshold
     };
   }
 
   function postInput(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Dati articolo non validi.");
     const image = requireText(value.image, "URL immagine", 2000);
     if (!validImageUrl(image)) throw new HttpError(400, "Inserisci un URL immagine http o https valido.");
     const date = requireText(value.date, "Data", 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    if (!validDateOnly(date)) {
       throw new HttpError(400, "La data deve essere nel formato AAAA-MM-GG.");
     }
     return {
@@ -292,7 +392,106 @@ function createAppServer(options = {}) {
       body: requireText(value.body, "Testo articolo", 12000),
       image,
       date,
-      published: value.published === true
+      published: value.published === true,
+      seoTitle: typeof value.seoTitle === "string" ? value.seoTitle.trim().slice(0, 180) : "",
+      seoDescription: typeof value.seoDescription === "string" ? value.seoDescription.trim().slice(0, 300) : ""
+    };
+  }
+
+  function settingsInput(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new HttpError(400, "Impostazioni del negozio non valide.");
+    }
+    const toCents = (input, label, max) => {
+      const amount = Number(input);
+      if (!Number.isFinite(amount) || amount < 0 || amount > max) throw new HttpError(400, `${label} non valido.`);
+      return Math.round(amount * 100);
+    };
+    const contactEmail = typeof value.contactEmail === "string" ? value.contactEmail.trim() : "";
+    if (contactEmail.length > 254 || (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))) {
+      throw new HttpError(400, "Email di contatto non valida.");
+    }
+    const contactPhone = typeof value.contactPhone === "string" ? value.contactPhone.trim() : "";
+    if (contactPhone.length > 40) throw new HttpError(400, "Numero di telefono troppo lungo.");
+    const promoBannerText = typeof value.promoBannerText === "string" ? value.promoBannerText.trim() : "";
+    if (promoBannerText.length > 180) throw new HttpError(400, "Il banner può contenere al massimo 180 caratteri.");
+    const seoTitle = requireText(value.seoTitle, "Titolo SEO del negozio", 180);
+    const seoDescription = requireText(value.seoDescription, "Descrizione SEO del negozio", 300);
+    return {
+      shippingFeeCents: toCents(value.shippingFee, "Costo di spedizione", 500),
+      freeShippingThresholdCents: toCents(value.freeShippingThreshold, "Soglia di spedizione gratuita", 100000),
+      promoBannerEnabled: value.promoBannerEnabled === true,
+      promoBannerText,
+      contactEmail,
+      contactPhone,
+      seoTitle,
+      seoDescription
+    };
+  }
+
+  function couponInput(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new HttpError(400, "Dati del codice sconto non validi.");
+    }
+    const code = requireText(value.code, "Codice sconto", 30).toUpperCase();
+    if (!/^[A-Z0-9_-]{3,30}$/.test(code)) throw new HttpError(400, "Usa 3-30 caratteri: lettere, numeri, trattini o underscore.");
+    const discountType = value.discountType;
+    if (!["percent", "fixed"].includes(discountType)) throw new HttpError(400, "Tipo di sconto non valido.");
+    const discountValue = Number(value.discountValue);
+    if (!Number.isFinite(discountValue) || discountValue <= 0 ||
+      (discountType === "percent" && (!Number.isInteger(discountValue) || discountValue > 100)) ||
+      (discountType === "fixed" && discountValue > 100000)) {
+      throw new HttpError(400, "Valore dello sconto non valido.");
+    }
+    if (discountType === "fixed" && Math.round(discountValue * 100) < 1) throw new HttpError(400, "Lo sconto deve essere almeno 0,01 €.");
+    const minimumSubtotal = Number(value.minimumSubtotal || 0);
+    const usageLimit = Number(value.usageLimit || 0);
+    if (!Number.isFinite(minimumSubtotal) || minimumSubtotal < 0 || minimumSubtotal > 100000 ||
+      !Number.isInteger(usageLimit) || usageLimit < 0 || usageLimit > 1000000) {
+      throw new HttpError(400, "Soglia minima o limite utilizzi non valido.");
+    }
+    const expiresAt = value.expiresAt === "" || value.expiresAt === null || value.expiresAt === undefined
+      ? ""
+      : requireText(value.expiresAt, "Scadenza", 10);
+    if (expiresAt && !validDateOnly(expiresAt)) {
+      throw new HttpError(400, "La scadenza deve essere nel formato AAAA-MM-GG.");
+    }
+    return {
+      code,
+      discountType,
+      discountValue: discountType === "fixed" ? Math.round(discountValue * 100) : Math.round(discountValue),
+      minimumSubtotalCents: Math.round(minimumSubtotal * 100),
+      usageLimit,
+      expiresAt,
+      active: value.active !== false
+    };
+  }
+
+  function publicStoreSettings(row) {
+    return {
+      shippingFee: row.shipping_fee_cents / 100,
+      freeShippingThreshold: row.free_shipping_threshold_cents / 100,
+      promoBannerEnabled: Boolean(row.promo_banner_enabled),
+      promoBannerText: row.promo_banner_text,
+      contactEmail: row.contact_email,
+      contactPhone: row.contact_phone,
+      seoTitle: row.seo_title,
+      seoDescription: row.seo_description
+    };
+  }
+
+  function adminCoupon(row) {
+    return {
+      id: row.id,
+      code: row.code,
+      discountType: row.discount_type,
+      discountValue: row.discount_type === "fixed" ? row.discount_value / 100 : row.discount_value,
+      minimumSubtotal: row.minimum_subtotal_cents / 100,
+      usageLimit: row.usage_limit,
+      usedCount: row.used_count,
+      reservedCount: row.reserved_count,
+      expiresAt: row.expires_at,
+      active: Boolean(row.active)
     };
   }
 
@@ -348,13 +547,13 @@ function createAppServer(options = {}) {
     requireAdmin(req);
     const product = productInput(body);
     if (id === null) {
-      const result = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt);
+      const result = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text, stock_quantity, low_stock_threshold) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, product.stockQuantity, product.lowStockThreshold);
       sendJson(res, 201, { id: Number(result.lastInsertRowid) });
       return;
     }
-    const result = db.prepare("UPDATE products SET name = ?, detail = ?, category = ?, price_cents = ?, tag = ?, image_url = ?, alt_text = ? WHERE id = ?")
-      .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, id);
+    const result = db.prepare("UPDATE products SET name = ?, detail = ?, category = ?, price_cents = ?, tag = ?, image_url = ?, alt_text = ?, stock_quantity = ?, low_stock_threshold = ? WHERE id = ?")
+      .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, product.stockQuantity, product.lowStockThreshold, id);
     if (result.changes === 0) throw new HttpError(404, "Prodotto non trovato.");
     sendJson(res, 200, { ok: true });
   }
@@ -363,15 +562,78 @@ function createAppServer(options = {}) {
     requireAdmin(req);
     const post = postInput(body);
     if (id === null) {
-      const result = db.prepare("INSERT INTO posts (title, category, summary, body, image_url, published_at, published) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(post.title, post.category, post.summary, post.body, post.image, post.date, Number(post.published));
+      const result = db.prepare("INSERT INTO posts (title, category, summary, body, image_url, published_at, published, seo_title, seo_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(post.title, post.category, post.summary, post.body, post.image, post.date, Number(post.published), post.seoTitle, post.seoDescription);
       sendJson(res, 201, { id: Number(result.lastInsertRowid) });
       return;
     }
-    const result = db.prepare("UPDATE posts SET title = ?, category = ?, summary = ?, body = ?, image_url = ?, published_at = ?, published = ? WHERE id = ?")
-      .run(post.title, post.category, post.summary, post.body, post.image, post.date, Number(post.published), id);
+    const result = db.prepare("UPDATE posts SET title = ?, category = ?, summary = ?, body = ?, image_url = ?, published_at = ?, published = ?, seo_title = ?, seo_description = ? WHERE id = ?")
+      .run(post.title, post.category, post.summary, post.body, post.image, post.date, Number(post.published), post.seoTitle, post.seoDescription, id);
     if (result.changes === 0) throw new HttpError(404, "Articolo non trovato.");
     sendJson(res, 200, { ok: true });
+  }
+
+  function runTransaction(callback) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = callback();
+      db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  function releaseReservation(orderNumber) {
+    return runTransaction(() => {
+      const reservation = db.prepare("SELECT * FROM checkout_reservations WHERE order_number = ? AND status = 'pending'").get(orderNumber);
+      if (!reservation) return false;
+      for (const item of JSON.parse(reservation.items_json)) {
+        db.prepare("UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ? AND stock_quantity >= 0")
+          .run(item.quantity, item.id);
+      }
+      if (reservation.coupon_id !== null) {
+        db.prepare("UPDATE coupons SET reserved_count = MAX(0, reserved_count - 1) WHERE id = ?").run(reservation.coupon_id);
+      }
+      db.prepare("UPDATE checkout_reservations SET status = 'released' WHERE order_number = ?").run(orderNumber);
+      return true;
+    });
+  }
+
+  function releaseExpiredReservations() {
+    const expired = db.prepare("SELECT order_number FROM checkout_reservations WHERE status = 'pending' AND expires_at <= ?")
+      .all(new Date().toISOString());
+    for (const reservation of expired) releaseReservation(reservation.order_number);
+  }
+
+  async function ensureStripeCoupon(coupon, secretKey) {
+    if (coupon.stripe_coupon_id) return coupon.stripe_coupon_id;
+    const stripeCouponId = `esports_${crypto.randomBytes(12).toString("hex")}`;
+    const params = new URLSearchParams({ id: stripeCouponId, duration: "once" });
+    if (coupon.discount_type === "percent") {
+      params.set("percent_off", String(coupon.discount_value));
+    } else {
+      params.set("amount_off", String(coupon.discount_value));
+      params.set("currency", "eur");
+    }
+    if (coupon.usage_limit > 0) params.set("max_redemptions", String(coupon.usage_limit));
+    if (coupon.expires_at) {
+      params.set("redeem_by", String(Math.floor(new Date(`${coupon.expires_at}T23:59:59Z`).getTime() / 1000)));
+    }
+    const response = await fetch(`${STRIPE_API_URL}/coupons`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: params
+    });
+    const result = await response.json();
+    if (!response.ok || !result.id) throw new HttpError(502, result.error?.message || "Impossibile creare lo sconto su Stripe.");
+    db.prepare("UPDATE coupons SET stripe_coupon_id = ? WHERE id = ? AND stripe_coupon_id IS NULL")
+      .run(result.id, coupon.id);
+    return db.prepare("SELECT stripe_coupon_id FROM coupons WHERE id = ?").get(coupon.id).stripe_coupon_id;
   }
 
   async function handleApi(req, res, url) {
@@ -382,13 +644,15 @@ function createAppServer(options = {}) {
       const products = db.prepare("SELECT * FROM products ORDER BY id").all().map(publicProduct);
       const posts = db.prepare("SELECT * FROM posts WHERE published = 1 ORDER BY published_at DESC, id DESC").all().map(publicPost);
       const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl FROM community WHERE id = 1").get();
-      sendJson(res, 200, { products, posts, community });
+      const settings = publicStoreSettings(db.prepare("SELECT * FROM store_settings WHERE id = 1").get());
+      sendJson(res, 200, { products, posts, community, settings });
       return;
     }
 
     if (pathname === "/api/checkout" && method === "POST") {
       const secretKey = process.env.STRIPE_SECRET_KEY;
       if (!secretKey) throw new HttpError(503, "Pagamenti non configurati sul server.");
+      releaseExpiredReservations();
       const body = await readJson(req);
       const name = requireText(body.name, "Nome", 120);
       const email = requireText(body.email, "Email", 254);
@@ -397,23 +661,73 @@ function createAppServer(options = {}) {
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) throw new HttpError(400, "Il carrello non contiene articoli validi.");
 
       const orderItems = [];
+      let subtotalCents = 0;
       for (const item of body.items) {
         const id = Number(item.id);
         const quantity = Number(item.quantity);
         if (!Number.isInteger(id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new HttpError(400, "Quantità prodotto non valida.");
-        const product = db.prepare("SELECT id, name, price_cents FROM products WHERE id = ?").get(id);
+        const product = db.prepare("SELECT id, name, price_cents, stock_quantity FROM products WHERE id = ?").get(id);
         if (!product) throw new HttpError(400, "Un prodotto del carrello non è più disponibile.");
+        if (product.stock_quantity >= 0 && product.stock_quantity < quantity) {
+          throw new HttpError(409, `Scorte insufficienti per ${product.name}.`);
+        }
         orderItems.push({ id: product.id, name: product.name, priceCents: product.price_cents, quantity });
+        subtotalCents += product.price_cents * quantity;
+      }
+
+      const settings = db.prepare("SELECT shipping_fee_cents, free_shipping_threshold_cents FROM store_settings WHERE id = 1").get();
+      const shippingCents = settings.free_shipping_threshold_cents > 0 && subtotalCents >= settings.free_shipping_threshold_cents
+        ? 0
+        : settings.shipping_fee_cents;
+      const totalBeforeDiscount = subtotalCents + shippingCents;
+      const couponCode = typeof body.couponCode === "string" ? body.couponCode.trim().toUpperCase() : "";
+      let coupon = null;
+      let discountCents = 0;
+      let stripeCouponId = "";
+      if (couponCode) {
+        coupon = db.prepare("SELECT * FROM coupons WHERE code = ?").get(couponCode);
+        if (!coupon || !coupon.active) throw new HttpError(400, "Codice sconto non valido o non attivo.");
+        const todayDate = new Date().toISOString().slice(0, 10);
+        if (coupon.expires_at && coupon.expires_at < todayDate) throw new HttpError(400, "Il codice sconto è scaduto.");
+        if (subtotalCents < coupon.minimum_subtotal_cents) throw new HttpError(400, "L'ordine non raggiunge la spesa minima per questo codice.");
+        if (coupon.usage_limit > 0 && coupon.used_count + coupon.reserved_count >= coupon.usage_limit) {
+          throw new HttpError(400, "Il codice sconto ha raggiunto il limite di utilizzi.");
+        }
+        discountCents = coupon.discount_type === "percent"
+          ? Math.floor(totalBeforeDiscount * coupon.discount_value / 100)
+          : Math.min(coupon.discount_value, totalBeforeDiscount);
+        stripeCouponId = await ensureStripeCoupon(coupon, secretKey);
       }
 
       const orderNumber = `ES-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
       const siteUrl = (process.env.SITE_URL || `http://${req.headers.host || "127.0.0.1:8000"}`).replace(/\/$/, "");
+      const expiresAt = Math.floor(Date.now() / 1000) + 35 * 60;
+      const createdAt = new Date().toISOString();
+      runTransaction(() => {
+        for (const item of orderItems) {
+          const current = db.prepare("SELECT stock_quantity FROM products WHERE id = ?").get(item.id);
+          if (!current) throw new HttpError(409, "Un prodotto del carrello non è più disponibile.");
+          if (current.stock_quantity >= 0) {
+            const reserved = db.prepare("UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?")
+              .run(item.quantity, item.id, item.quantity);
+            if (reserved.changes === 0) throw new HttpError(409, "Scorte insufficienti: aggiorna il carrello e riprova.");
+          }
+        }
+        if (coupon) {
+          const reserved = db.prepare("UPDATE coupons SET reserved_count = reserved_count + 1 WHERE id = ? AND active = 1 AND (expires_at = '' OR expires_at >= ?) AND (usage_limit = 0 OR used_count + reserved_count < usage_limit)")
+            .run(coupon.id, new Date().toISOString().slice(0, 10));
+          if (reserved.changes === 0) throw new HttpError(409, "Il codice sconto non è più disponibile.");
+        }
+        db.prepare("INSERT INTO checkout_reservations (order_number, items_json, coupon_id, coupon_code, subtotal_cents, shipping_cents, discount_cents, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(orderNumber, JSON.stringify(orderItems), coupon ? coupon.id : null, couponCode, subtotalCents, shippingCents, discountCents, new Date(expiresAt * 1000).toISOString(), createdAt);
+      });
       const params = new URLSearchParams();
       params.set("mode", "payment");
       params.set("customer_email", email);
       params.set("success_url", `${siteUrl}/?payment=success&session_id={CHECKOUT_SESSION_ID}`);
       params.set("cancel_url", `${siteUrl}/?payment=cancelled`);
       params.set("billing_address_collection", "auto");
+      params.set("expires_at", String(expiresAt));
       params.set("metadata[order_number]", orderNumber);
       params.set("metadata[customer_name]", name);
       params.set("metadata[customer_email]", email);
@@ -426,19 +740,38 @@ function createAppServer(options = {}) {
         params.set(`line_items[${index}][product_data][name]`, item.name);
       });
 
-      const stripeResponse = await fetch(`${STRIPE_API_URL}/checkout/sessions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${secretKey}`,
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: params
-      });
-      const session = await stripeResponse.json();
-      if (!stripeResponse.ok || !session.url) {
+      if (shippingCents > 0) {
+        const index = orderItems.length;
+        params.set(`line_items[${index}][quantity]`, "1");
+        params.set(`line_items[${index}][price_data][currency]`, "eur");
+        params.set(`line_items[${index}][price_data][unit_amount]`, String(shippingCents));
+        params.set(`line_items[${index}][price_data][product_data][name]`, "Spedizione");
+      }
+      if (stripeCouponId) params.set("discounts[0][coupon]", stripeCouponId);
+
+      let stripeResponse;
+      let session;
+      try {
+        stripeResponse = await fetch(`${STRIPE_API_URL}/checkout/sessions`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: params
+        });
+        session = await stripeResponse.json();
+      } catch (error) {
+        releaseReservation(orderNumber);
+        throw error;
+      }
+      if (!stripeResponse.ok || !session.url || !session.id) {
+        releaseReservation(orderNumber);
         throw new HttpError(502, session.error?.message || "Impossibile avviare il pagamento.");
       }
-      sendJson(res, 200, { url: session.url, orderNumber });
+      db.prepare("UPDATE checkout_reservations SET stripe_session_id = ? WHERE order_number = ?")
+        .run(session.id, orderNumber);
+      sendJson(res, 200, { url: session.url, orderNumber, shipping: shippingCents / 100, discount: discountCents / 100 });
       return;
     }
 
@@ -458,7 +791,32 @@ function createAppServer(options = {}) {
         const metadata = session.metadata || {};
         const orderNumber = requireText(metadata.order_number, "Numero ordine", 120);
         const existing = db.prepare("SELECT id FROM orders WHERE order_number = ?").get(orderNumber);
-        if (!existing) {
+        const reservation = db.prepare("SELECT * FROM checkout_reservations WHERE order_number = ? AND status = 'pending'").get(orderNumber);
+        if (!existing && reservation) {
+          const orderItems = JSON.parse(reservation.items_json);
+          const paidAt = new Date().toISOString();
+          runTransaction(() => {
+            db.prepare("INSERT INTO orders (order_number, customer_name, email, shipping_address, items_json, subtotal_cents, shipping_cents, discount_cents, coupon_code, status, created_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pagato', ?, ?)")
+              .run(
+                orderNumber,
+                requireText(metadata.customer_name, "Nome cliente", 120),
+                requireText(metadata.customer_email, "Email cliente", 254),
+                requireText(metadata.shipping_address, "Indirizzo cliente", 400),
+                reservation.items_json,
+                reservation.subtotal_cents,
+                reservation.shipping_cents,
+                reservation.discount_cents,
+                reservation.coupon_code,
+                reservation.created_at,
+                paidAt
+              );
+            if (reservation.coupon_id !== null) {
+              db.prepare("UPDATE coupons SET reserved_count = MAX(0, reserved_count - 1), used_count = used_count + 1 WHERE id = ?")
+                .run(reservation.coupon_id);
+            }
+            db.prepare("UPDATE checkout_reservations SET status = 'paid' WHERE order_number = ?").run(orderNumber);
+          });
+        } else if (!existing) {
           let orderItems = [];
           try {
             const compactItems = JSON.parse(metadata.order_items || "[]");
@@ -476,7 +834,7 @@ function createAppServer(options = {}) {
             orderItems = [];
           }
           const subtotalCents = orderItems.reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
-          db.prepare("INSERT INTO orders (order_number, customer_name, email, shipping_address, items_json, subtotal_cents, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'Pagato', ?)")
+          db.prepare("INSERT INTO orders (order_number, customer_name, email, shipping_address, items_json, subtotal_cents, status, created_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, 'Pagato', ?, ?)")
             .run(
               orderNumber,
               requireText(metadata.customer_name, "Nome cliente", 120),
@@ -484,9 +842,15 @@ function createAppServer(options = {}) {
               requireText(metadata.shipping_address, "Indirizzo cliente", 400),
               JSON.stringify(orderItems),
               subtotalCents,
+              new Date().toISOString(),
               new Date().toISOString()
             );
         }
+      }
+      if (event.type === "checkout.session.expired") {
+        const session = event.data?.object;
+        const orderNumber = session?.metadata?.order_number;
+        if (typeof orderNumber === "string") releaseReservation(orderNumber);
       }
       sendJson(res, 200, { received: true });
       return;
@@ -666,6 +1030,105 @@ function createAppServer(options = {}) {
       return;
     }
 
+    if (pathname === "/api/admin/settings" && method === "GET") {
+      requireAdmin(req);
+      sendJson(res, 200, publicStoreSettings(db.prepare("SELECT * FROM store_settings WHERE id = 1").get()));
+      return;
+    }
+    if (pathname === "/api/admin/settings" && method === "PUT") {
+      requireAdmin(req);
+      const settings = settingsInput(await readJson(req));
+      db.prepare("UPDATE store_settings SET shipping_fee_cents = ?, free_shipping_threshold_cents = ?, promo_banner_enabled = ?, promo_banner_text = ?, contact_email = ?, contact_phone = ?, seo_title = ?, seo_description = ? WHERE id = 1")
+        .run(settings.shippingFeeCents, settings.freeShippingThresholdCents, Number(settings.promoBannerEnabled), settings.promoBannerText, settings.contactEmail, settings.contactPhone, settings.seoTitle, settings.seoDescription);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === "/api/admin/coupons" && method === "GET") {
+      requireAdmin(req);
+      const coupons = db.prepare("SELECT * FROM coupons ORDER BY id DESC").all().map(adminCoupon);
+      sendJson(res, 200, coupons);
+      return;
+    }
+    if (pathname === "/api/admin/coupons" && method === "POST") {
+      requireAdmin(req);
+      const coupon = couponInput(await readJson(req));
+      if (db.prepare("SELECT id FROM coupons WHERE code = ?").get(coupon.code)) throw new HttpError(409, "Esiste già un codice con questo nome.");
+      const result = db.prepare("INSERT INTO coupons (code, discount_type, discount_value, minimum_subtotal_cents, usage_limit, expires_at, active) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(coupon.code, coupon.discountType, coupon.discountValue, coupon.minimumSubtotalCents, coupon.usageLimit, coupon.expiresAt, Number(coupon.active));
+      sendJson(res, 201, { id: Number(result.lastInsertRowid) });
+      return;
+    }
+    const couponRoute = pathname.match(/^\/api\/admin\/coupons\/(\d+)$/);
+    if (couponRoute && ["PUT", "DELETE"].includes(method)) {
+      requireAdmin(req);
+      const id = Number(couponRoute[1]);
+      const existing = db.prepare("SELECT * FROM coupons WHERE id = ?").get(id);
+      if (!existing) throw new HttpError(404, "Codice sconto non trovato.");
+      if (method === "DELETE") {
+        if (existing.reserved_count > 0) throw new HttpError(409, "Non puoi eliminare un codice usato in un checkout in corso.");
+        db.prepare("DELETE FROM coupons WHERE id = ?").run(id);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+      const coupon = couponInput(await readJson(req));
+      if (coupon.code !== existing.code && db.prepare("SELECT id FROM coupons WHERE code = ?").get(coupon.code)) {
+        throw new HttpError(409, "Esiste già un codice con questo nome.");
+      }
+      if (coupon.usageLimit > 0 && coupon.usageLimit < existing.used_count + existing.reserved_count) {
+        throw new HttpError(400, "Il limite utilizzi non può essere inferiore agli utilizzi già registrati.");
+      }
+      db.prepare("UPDATE coupons SET code = ?, discount_type = ?, discount_value = ?, minimum_subtotal_cents = ?, usage_limit = ?, expires_at = ?, active = ?, stripe_coupon_id = NULL WHERE id = ?")
+        .run(coupon.code, coupon.discountType, coupon.discountValue, coupon.minimumSubtotalCents, coupon.usageLimit, coupon.expiresAt, Number(coupon.active), id);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === "/api/admin/sales" && method === "GET") {
+      requireAdmin(req);
+      const allowedDays = [7, 30, 90, 365];
+      const days = Number(url.searchParams.get("days") || 30);
+      if (!allowedDays.includes(days)) throw new HttpError(400, "Intervallo statistiche non valido.");
+      const fromDate = new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const paidOrders = db.prepare("SELECT order_number, items_json, subtotal_cents, shipping_cents, discount_cents, paid_at FROM orders WHERE paid_at IS NOT NULL AND substr(paid_at, 1, 10) >= ? AND status IN ('Pagato', 'In preparazione', 'Spedito') ORDER BY paid_at")
+        .all(fromDate);
+      const dailyTotals = new Map();
+      const productTotals = new Map();
+      let revenueCents = 0;
+      for (const order of paidOrders) {
+        const orderTotal = order.subtotal_cents + order.shipping_cents - order.discount_cents;
+        const date = order.paid_at.slice(0, 10);
+        const daily = dailyTotals.get(date) || { date, orders: 0, revenueCents: 0 };
+        daily.orders += 1;
+        daily.revenueCents += orderTotal;
+        dailyTotals.set(date, daily);
+        revenueCents += orderTotal;
+        for (const item of JSON.parse(order.items_json)) {
+          const product = productTotals.get(item.name) || { name: item.name, quantity: 0, revenueCents: 0 };
+          product.quantity += item.quantity;
+          product.revenueCents += item.priceCents * item.quantity;
+          productTotals.set(item.name, product);
+        }
+      }
+      const daily = Array.from(dailyTotals.values())
+        .sort((left, right) => left.date.localeCompare(right.date))
+        .map(item => ({ date: item.date, orders: item.orders, revenue: item.revenueCents / 100 }));
+      const topProducts = Array.from(productTotals.values())
+        .sort((left, right) => right.quantity - left.quantity)
+        .slice(0, 10)
+        .map(item => ({ name: item.name, quantity: item.quantity, revenue: item.revenueCents / 100 }));
+      sendJson(res, 200, {
+        days,
+        fromDate,
+        orderCount: paidOrders.length,
+        revenue: revenueCents / 100,
+        averageOrder: paidOrders.length ? revenueCents / paidOrders.length / 100 : 0,
+        daily,
+        topProducts
+      });
+      return;
+    }
+
     if (pathname === "/api/admin/orders" && method === "GET") {
       requireAdmin(req);
       const orders = db.prepare("SELECT * FROM orders ORDER BY id DESC").all().map(order => ({
@@ -676,8 +1139,14 @@ function createAppServer(options = {}) {
         address: order.shipping_address,
         items: JSON.parse(order.items_json),
         subtotal: order.subtotal_cents / 100,
+        shipping: order.shipping_cents / 100,
+        discount: order.discount_cents / 100,
+        couponCode: order.coupon_code,
         status: order.status,
-        createdAt: order.created_at
+        createdAt: order.created_at,
+        paidAt: order.paid_at,
+        trackingCarrier: order.tracking_carrier,
+        trackingNumber: order.tracking_number
       }));
       sendJson(res, 200, orders);
       return;
@@ -688,13 +1157,68 @@ function createAppServer(options = {}) {
       const body = await readJson(req);
       const allowedStatuses = ["In attesa", "Pagato", "In preparazione", "Spedito", "Annullato"];
       if (!allowedStatuses.includes(body.status)) throw new HttpError(400, "Stato ordine non valido.");
-      const result = db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(body.status, Number(orderRoute[1]));
+      const trackingCarrier = typeof body.trackingCarrier === "string" ? body.trackingCarrier.trim().slice(0, 80) : "";
+      const trackingNumber = typeof body.trackingNumber === "string" ? body.trackingNumber.trim().slice(0, 120) : "";
+      const result = db.prepare("UPDATE orders SET status = ?, tracking_carrier = ?, tracking_number = ?, paid_at = CASE WHEN ? IN ('Pagato', 'In preparazione', 'Spedito') THEN COALESCE(paid_at, ?) ELSE paid_at END WHERE id = ?")
+        .run(body.status, trackingCarrier, trackingNumber, body.status, new Date().toISOString(), Number(orderRoute[1]));
       if (result.changes === 0) throw new HttpError(404, "Ordine non trovato.");
       sendJson(res, 200, { ok: true });
       return;
     }
 
     throw new HttpError(404, "Risorsa non trovata.");
+  }
+
+  function renderArticlePage(req, post) {
+    const siteUrl = (process.env.SITE_URL || `http://${req.headers.host || "127.0.0.1:8000"}`).replace(/\/$/, "");
+    const articleUrl = `${siteUrl}${publicPost(post).url}`;
+    const title = post.seo_title || post.title;
+    const description = post.seo_description || post.summary;
+    const structuredData = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: title,
+      description,
+      image: post.image_url,
+      datePublished: post.published_at,
+      mainEntityOfPage: articleUrl,
+      publisher: { "@type": "Organization", name: "ESPORTS SRLS" }
+    }).replace(/</g, "\\u003c");
+    return `<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <link rel="canonical" href="${escapeHtml(articleUrl)}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:image" content="${escapeHtml(post.image_url)}">
+  <meta property="og:url" content="${escapeHtml(articleUrl)}">
+  <script type="application/ld+json">${structuredData}</script>
+  <style>
+    body { margin: 0; background: #080b10; color: #f2f4f1; font: 16px/1.8 system-ui, sans-serif; }
+    main { width: min(760px, calc(100% - 32px)); margin: 48px auto; }
+    img { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; }
+    h1 { font-size: clamp(30px, 6vw, 52px); line-height: 1.1; }
+    .meta, a { color: #ed1c24; }
+    .article-body { white-space: pre-line; }
+    a { display: inline-block; margin-top: 32px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="meta">${escapeHtml(post.category)} · ${escapeHtml(post.published_at)}</p>
+    <h1>${escapeHtml(post.title)}</h1>
+    <p>${escapeHtml(post.summary)}</p>
+    <img src="${escapeHtml(post.image_url)}" alt="${escapeHtml(post.title)}">
+    <div class="article-body">${escapeHtml(post.body)}</div>
+    <a href="/#blog">← Torna al blog</a>
+  </main>
+</body>
+</html>`;
   }
 
   const server = http.createServer(async (req, res) => {
@@ -706,11 +1230,33 @@ function createAppServer(options = {}) {
         return;
       }
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "Metodo non consentito.");
+      const articleRoute = url.pathname.match(/^\/blog\/(\d+)(?:\/([^/]+))?$/);
+      if (articleRoute) {
+        const post = db.prepare("SELECT * FROM posts WHERE id = ? AND published = 1").get(Number(articleRoute[1]));
+        if (!post) throw new HttpError(404, "Articolo non trovato.");
+        const articleUrl = publicPost(post).url;
+        if (url.pathname !== articleUrl) {
+          res.writeHead(301, { Location: articleUrl, "Cache-Control": "no-cache" });
+          res.end();
+          return;
+        }
+        const article = renderArticlePage(req, post);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+        res.end(req.method === "HEAD" ? undefined : article);
+        return;
+      }
       const fileEntry = allowedFiles.get(url.pathname);
       if (!fileEntry) throw new HttpError(404, "Pagina non trovata.");
       const [filename, contentType] = fileEntry;
       const filePath = path.join(ROOT, filename);
-      const content = await fs.promises.readFile(filePath);
+      let content = await fs.promises.readFile(filePath);
+      if (filename === "index.html") {
+        const settings = db.prepare("SELECT seo_title, seo_description FROM store_settings WHERE id = 1").get();
+        const html = content.toString("utf8")
+          .replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(settings.seo_title)}</title>`)
+          .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${escapeHtml(settings.seo_description)}">`);
+        content = Buffer.from(html);
+      }
       res.writeHead(200, {
         "Content-Type": contentType,
         "Cache-Control": "no-cache"

@@ -18,7 +18,7 @@ services:
       - key: ESPORTS_DB_PATH
         value: /var/data/esports.db
       - key: SITE_URL
-        value: https://esports-srls.com
+        value: https://esportssrls.com
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET

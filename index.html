@@ -89,8 +89,8 @@
       position: absolute;
       inset: 0;
       background:
-  linear-gradient(90deg, rgba(8, 11, 15, .88) 0%, rgba(8, 11, 15, .5) 52%, rgba(8, 11, 15, .08) 100%),
-  url("https://images.unsplash.com/photo-1550009158-9ebf69173e03?auto=format&fit=crop&w=2200&q=85") center 54% / cover;
+        linear-gradient(90deg, rgba(8, 11, 15, .88) 0%, rgba(8, 11, 15, .5) 52%, rgba(8, 11, 15, .08) 100%),
+        url("https://images.unsplash.com/photo-1550009158-9ebf69173e03?auto=format&fit=crop&w=2200&q=85") center 54% / cover;
     }
     .hero-copy { position: relative; z-index: 1; max-width: 630px; margin: 0 0 0 10%; padding: 70px 24px 70px 0; color: white; }
     .eyebrow { margin: 0 0 22px; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; }
@@ -178,6 +178,10 @@
     .product-info { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; }
     .product-info h3 { margin: 0 0 6px; font-family: var(--sans); font-size: 14px; font-weight: 700; }
     .product-info p { margin: 0; color: var(--muted); font-size: 10px; letter-spacing: .04em; }
+    .product-stock { margin-top: 7px !important; color: var(--accent) !important; }
+    .add-button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .read-article { display: inline-block; margin-top: 13px; color: var(--accent); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    .quantity button:disabled { opacity: .35; cursor: not-allowed; }
     .product-price { flex: 0 0 auto; padding-top: 2px; font-size: 12px; }
     .empty-results { grid-column: 1 / -1; padding: 50px 0; color: var(--muted); text-align: center; }
 
@@ -255,6 +259,7 @@
     .remove-item { align-self: start; color: var(--muted); font-size: 10px; text-decoration: underline; }
     .cart-bottom { padding-top: 19px; border-top: 1px solid var(--line); }
     .subtotal { display: flex; justify-content: space-between; margin-bottom: 8px; font-family: var(--serif); font-size: 19px; }
+    .cart-shipping { display: flex; justify-content: space-between; margin: 4px 0 8px; color: var(--muted); font-size: 11px; }
     .shipping-note { margin: 0 0 17px; color: var(--muted); font-size: 10px; }
     .checkout-button { width: 100%; }
     .checkout-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; }
@@ -328,7 +333,7 @@
   </style>
 </head>
 <body>
-  <div class="announcement">Spedizione gratuita da 99€ · Gear pronto per il prossimo match</div>
+  <div class="announcement" id="announcement" hidden></div>
   <header class="site-header">
     <nav class="nav-links" aria-label="Navigazione principale">
       <a href="#collezione">Shop</a>
@@ -345,7 +350,7 @@
 
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-image" role="img" aria-label="Setup gaming illuminato, pronto per una partita"></div>
+      <div class="hero-image" role="img" aria-label="Foto di cuffie, tastiera e mouse wireless"></div>
       <div class="hero-copy">
         <p class="eyebrow">Il tuo game. Il tuo setup.</p>
         <h1 id="hero-title">Gioca.<br>Conquista.</h1>
@@ -355,7 +360,7 @@
     </section>
 
     <section class="perks" aria-label="I vantaggi di ESPORTS SRLS">
-      <div class="perk"><span>✳</span>Spedizione gratuita sopra 99€</div>
+      <div class="perk"><span>✳</span><span id="free-shipping-perk">Spedizione gratuita sopra 99€</span></div>
       <div class="perk"><span>✳</span>Gear per ogni playstyle</div>
       <div class="perk"><span>✳</span>Reso semplice entro 30 giorni</div>
     </section>
@@ -463,7 +468,8 @@
     </div>
     <nav class="footer-links" aria-label="Informazioni">
       <a href="#storia">Chi siamo</a>
-      <a href="mailto:hello@esports.example">Contatti</a>
+      <a id="contact-email" href="mailto:hello@esports.example">Contatti</a>
+      <a id="contact-phone" hidden></a>
       <a href="#collezione">Spedizioni e resi</a>
       <a href="#collezione">Social</a>
       <a href="/admin">Admin</a>
@@ -479,6 +485,7 @@
     <div class="cart-items" id="cart-items"></div>
     <div class="cart-bottom">
       <div class="subtotal"><span>Subtotale</span><span id="cart-subtotal">0,00 €</span></div>
+      <div class="cart-shipping"><span>Spedizione stimata</span><span id="cart-shipping">0,00 €</span></div>
       <p class="shipping-note">Spese di spedizione calcolate al checkout.</p>
       <button class="button checkout-button" id="checkout-button" type="button">Procedi al checkout</button>
       <p class="checkout-note">Pagamenti sicuri gestiti da Stripe.</p>
@@ -491,6 +498,7 @@
       <div class="field"><label for="order-name">Nome e cognome</label><input id="order-name" name="name" autocomplete="name" maxlength="120" required></div>
       <div class="field"><label for="order-email">Email</label><input id="order-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
       <div class="field"><label for="order-address">Indirizzo di spedizione</label><textarea id="order-address" name="address" autocomplete="street-address" maxlength="400" required></textarea></div>
+      <div class="field"><label for="order-coupon">Codice sconto (facoltativo)</label><input id="order-coupon" name="couponCode" maxlength="30" autocomplete="off"></div>
       <p class="order-error" id="order-error" role="alert"></p>
       <div class="order-actions">
         <button class="button button-light" id="cancel-order" type="button">Annulla</button>
@@ -524,6 +532,7 @@
     const orderDialog = document.getElementById("order-dialog");
     let activeCategory = "Tutti";
     let cart = {};
+    let storeSettings = { shippingFee: 0, freeShippingThreshold: 99, promoBannerEnabled: true, promoBannerText: "Spedizione gratuita da 99€ · Gear pronto per il prossimo match", contactEmail: "", contactPhone: "" };
     let toastTimer;
 
     try {
@@ -561,6 +570,7 @@
               <h3>${escapeHtml(post.title)}</h3>
               <p>${escapeHtml(post.summary)}</p>
               <details><summary>Leggi l'articolo ↗</summary><p>${escapeHtml(post.body)}</p></details>
+              <a class="read-article" href="${escapeHtml(post.url || "#blog")}">Pagina articolo e SEO ↗</a>
             </div>
           </article>`;
       }).join("") : '<p class="empty-results">Nuovi articoli in arrivo.</p>';
@@ -572,6 +582,29 @@
       document.querySelector(".editorial-copy > p:not(.eyebrow)").textContent = community.body;
       const discordLink = document.querySelector(".editorial-copy .button");
       discordLink.href = community.discordUrl;
+    }
+
+    function renderStoreSettings(settings) {
+      storeSettings = settings;
+      const announcement = document.getElementById("announcement");
+      announcement.textContent = settings.promoBannerText;
+      announcement.hidden = !settings.promoBannerEnabled || !settings.promoBannerText;
+      document.getElementById("free-shipping-perk").textContent = settings.freeShippingThreshold > 0
+        ? `Spedizione gratuita sopra ${euro.format(settings.freeShippingThreshold)}`
+        : settings.shippingFee > 0 ? "Spedizione al checkout" : "Spedizione gratuita";
+      const emailLink = document.getElementById("contact-email");
+      emailLink.hidden = !settings.contactEmail;
+      if (settings.contactEmail) {
+        emailLink.href = `mailto:${settings.contactEmail}`;
+        emailLink.textContent = settings.contactEmail;
+      }
+      const phoneLink = document.getElementById("contact-phone");
+      phoneLink.hidden = !settings.contactPhone;
+      if (settings.contactPhone) {
+        phoneLink.href = `tel:${settings.contactPhone.replace(/[^\d+]/g, "")}`;
+        phoneLink.textContent = settings.contactPhone;
+      }
+      renderCart();
     }
 
     function renderProducts() {
@@ -587,10 +620,10 @@
           <div class="product-image-wrap">
             <img class="product-image" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}" loading="lazy">
             ${product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ""}
-            <button class="add-button" type="button" data-add="${product.id}" aria-label="Aggiungi ${escapeHtml(product.name)} al carrello">+</button>
+            <button class="add-button" type="button" data-add="${product.id}" aria-label="Aggiungi ${escapeHtml(product.name)} al carrello" ${product.stockQuantity === 0 ? "disabled" : ""}>${product.stockQuantity === 0 ? "×" : "+"}</button>
           </div>
           <div class="product-info">
-            <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.detail)}</p></div>
+            <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.detail)}</p>${Number.isInteger(product.stockQuantity) ? `<p class="product-stock">${product.stockQuantity === 0 ? "Esaurito" : product.stockQuantity <= (product.lowStockThreshold ?? 5) ? `Solo ${product.stockQuantity} disponibili` : "Disponibile"}</p>` : ""}</div>
             <span class="product-price">${euro.format(product.price)}</span>
           </div>
         </article>`).join("") : '<p class="empty-results">Nessun prodotto trovato. Prova un\'altra ricerca.</p>';
@@ -606,9 +639,19 @@
         .filter(entry => entry.product && Number.isInteger(entry.quantity) && entry.quantity > 0);
       const count = entries.reduce((sum, entry) => sum + entry.quantity, 0);
       const subtotal = entries.reduce((sum, entry) => sum + entry.product.price * entry.quantity, 0);
+      const subtotalCents = Math.round(subtotal * 100);
+      const thresholdCents = Math.round(storeSettings.freeShippingThreshold * 100);
+      const shippingCents = thresholdCents > 0 && subtotalCents >= thresholdCents ? 0 : Math.round(storeSettings.shippingFee * 100);
 
       cartCount.textContent = count;
       cartSubtotal.textContent = euro.format(subtotal);
+      document.getElementById("cart-shipping").textContent = shippingCents > 0 ? euro.format(shippingCents / 100) : "Gratuita";
+      const shippingNote = document.querySelector(".shipping-note");
+      if (shippingCents > 0 && thresholdCents > 0) {
+        shippingNote.textContent = `Aggiungi ${euro.format((thresholdCents - subtotalCents) / 100)} per la spedizione gratuita.`;
+      } else {
+        shippingNote.textContent = shippingCents === 0 ? "Spedizione gratuita." : "Costo calcolato al checkout.";
+      }
       cartItemsElement.innerHTML = entries.length ? entries.map(({ product, quantity }) => `
         <article class="cart-item">
           <img src="${escapeHtml(product.image)}" alt="">
@@ -618,7 +661,7 @@
             <div class="quantity" aria-label="Quantità">
               <button type="button" data-quantity="${product.id}" data-change="-1" aria-label="Riduci quantità di ${escapeHtml(product.name)}">−</button>
               <span>${quantity}</span>
-              <button type="button" data-quantity="${product.id}" data-change="1" aria-label="Aumenta quantità di ${escapeHtml(product.name)}">+</button>
+              <button type="button" data-quantity="${product.id}" data-change="1" aria-label="Aumenta quantità di ${escapeHtml(product.name)}" ${Number.isInteger(product.stockQuantity) && quantity >= product.stockQuantity ? "disabled" : ""}>+</button>
             </div>
           </div>
           <button class="remove-item" type="button" data-remove="${product.id}" aria-label="Rimuovi ${escapeHtml(product.name)}">Rimuovi</button>
@@ -652,6 +695,11 @@
       const button = event.target.closest("[data-add]");
       if (!button) return;
       const id = button.dataset.add;
+      const product = products.find(item => item.id === Number(id));
+      if (!product || (Number.isInteger(product.stockQuantity) && Number(cart[id] || 0) >= product.stockQuantity)) {
+        showToast("Quantità disponibile esaurita.");
+        return;
+      }
       cart[id] = (Number(cart[id]) || 0) + 1;
       saveCart();
       renderCart();
@@ -663,7 +711,13 @@
       const removeButton = event.target.closest("[data-remove]");
       if (quantityButton) {
         const id = quantityButton.dataset.quantity;
-        cart[id] = (Number(cart[id]) || 0) + Number(quantityButton.dataset.change);
+        const quantity = (Number(cart[id]) || 0) + Number(quantityButton.dataset.change);
+        const product = products.find(item => item.id === Number(id));
+        if (Number(quantityButton.dataset.change) > 0 && product && Number.isInteger(product.stockQuantity) && quantity > product.stockQuantity) {
+          showToast("Quantità disponibile esaurita.");
+          return;
+        }
+        cart[id] = quantity;
         if (cart[id] <= 0) delete cart[id];
         saveCart();
         renderCart();
@@ -709,6 +763,7 @@
             name: document.getElementById("order-name").value,
             email: document.getElementById("order-email").value,
             address: document.getElementById("order-address").value,
+            couponCode: document.getElementById("order-coupon").value,
             items: Object.entries(cart).map(([id, quantity]) => ({ id: Number(id), quantity: Number(quantity) }))
           })
         });
@@ -737,6 +792,7 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || `Errore ${response.status}`);
         products = data.products;
+        if (data.settings) renderStoreSettings(data.settings);
         renderFilters();
         renderProducts();
         renderCart();
@@ -814,6 +870,7 @@
     });
     window.addEventListener("pagehide", sendVisitExit);
 
+    renderStoreSettings(storeSettings);
     renderFilters();
     renderProducts();
     renderCart();

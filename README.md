@@ -38,9 +38,13 @@ Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nel
 ## Funzioni disponibili
 
 - Creazione, modifica, pubblicazione e rimozione di articoli.
-- Gestione del catalogo prodotti e dei prezzi.
+- Gestione del catalogo, prezzi, quantità e avvisi di scorte basse.
 - Modifica dei testi della community e del link Discord.
-- Consultazione degli ordini e aggiornamento del loro stato.
+- Consultazione degli ordini, stato, corriere e codice di tracciamento.
+- Statistiche ricavi, ordini pagati e prodotti più venduti.
+- Codici sconto percentuali o fissi collegati ai pagamenti Stripe.
+- Impostazioni di spedizione, contatti, banner promozionali e SEO della home.
+- Campi SEO per gli articoli, anteprima in admin e pagine articolo indicizzabili.
 - Sezione Monitoraggio con righe e colonne personalizzabili, salvataggio su SQLite ed esportazione CSV compatibile con Excel.
 - Visite totali persistenti e sessioni attive aggiornate nella dashboard ogni 5 secondi.
 - Gli articoli pubblicati, il catalogo e i contenuti community vengono letti dal sito dal database.
@@ -58,7 +62,7 @@ Dominio selezionato: `esportssrls.com`.
 3. Imposta `SITE_URL` con l'URL pubblico HTTPS definitivo.
 4. In Stripe crea o usa un account, poi configura una chiave segreta in modalità test (`STRIPE_SECRET_KEY`).
 5. Imposta un endpoint webhook Stripe verso `https://DOMINIO/api/stripe/webhook` e inserisci il segreto restituito in `STRIPE_WEBHOOK_SECRET`.
-6. Configura l'evento `checkout.session.completed`.
+6. Configura gli eventi `checkout.session.completed` e `checkout.session.expired`.
 7. Prima dell'avvio commerciale sostituisci la chiave test con la chiave live e verifica account Stripe, privacy, condizioni di vendita e spedizioni.
 
-Il database resta sul disco persistente configurato in `/var/data/esports.db`. Conserva backup prima di deploy e modifiche. Stripe gestisce il pagamento; l'ordine viene registrato come pagato dal webhook dopo la conferma Stripe.
+Il database resta sul disco persistente configurato in `/var/data/esports.db`. Le migrazioni aggiungono i nuovi campi senza cancellare i dati esistenti. Conserva backup prima di deploy e modifiche. Stripe gestisce il pagamento; l'ordine viene registrato come pagato dal webhook dopo la conferma Stripe. Le scorte e gli utilizzi dei codici vengono riservati per 35 minuti durante il checkout e rilasciati quando Stripe segnala la scadenza (o al successivo checkout).

@@ -123,12 +123,19 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
     body: "Testo aggiornato.",
     image: "https://example.com/news.jpg",
     date: "2026-12-12",
-    published: true
+    published: true,
+    seoTitle: "Titolo SEO aggiornato",
+    seoDescription: "Descrizione SEO aggiornata."
   }));
   assert.equal(updatedPost.response.status, 200);
 
   const publicData = await jsonRequest("/api/public");
   assert.ok(publicData.body.posts.some(post => post.title === "Notizia aggiornata"));
+  const articlePage = await fetch(`${baseUrl}${publicData.body.posts.find(post => post.title === "Notizia aggiornata").url}`);
+  assert.equal(articlePage.status, 200);
+  const articleHtml = await articlePage.text();
+  assert.match(articleHtml, /<title>Titolo SEO aggiornato<\/title>/);
+  assert.match(articleHtml, /name="description" content="Descrizione SEO aggiornata\."/);
 
   const createdProduct = await jsonRequest("/api/admin/products", adminOptions("POST", {
     name: "Prodotto di test",
@@ -137,9 +144,94 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
     price: 39.9,
     tag: "",
     image: "https://example.com/product.jpg",
-    alt: "Immagine prodotto"
+    alt: "Immagine prodotto",
+    stockQuantity: 3,
+    lowStockThreshold: 2
   }));
   assert.equal(createdProduct.response.status, 201);
+  const productList = await jsonRequest("/api/admin/products", adminOptions("GET"));
+  const savedProduct = productList.body.find(product => product.id === createdProduct.body.id);
+  assert.equal(savedProduct.stockQuantity, 3);
+  assert.equal(savedProduct.lowStockThreshold, 2);
+
+  const invalidStock = await jsonRequest(`/api/admin/products/${createdProduct.body.id}`, adminOptions("PUT", {
+    name: "Prodotto di test",
+    detail: "Dettaglio",
+    category: "Mouse",
+    price: 39.9,
+    tag: "",
+    image: "https://example.com/product.jpg",
+    alt: "Immagine prodotto",
+    stockQuantity: -2,
+    lowStockThreshold: 2
+  }));
+  assert.equal(invalidStock.response.status, 400);
+
+  const settingsUpdate = await jsonRequest("/api/admin/settings", adminOptions("PUT", {
+    shippingFee: 4.9,
+    freeShippingThreshold: 100,
+    promoBannerEnabled: false,
+    promoBannerText: "Promozione di test",
+    contactEmail: "negozio@example.com",
+    contactPhone: "+39 123 456",
+    seoTitle: "Negozio test",
+    seoDescription: "Descrizione negozio test."
+  }));
+  assert.equal(settingsUpdate.response.status, 200);
+  const settingsResponse = await jsonRequest("/api/admin/settings", adminOptions("GET"));
+  assert.equal(settingsResponse.body.shippingFee, 4.9);
+  assert.equal(settingsResponse.body.freeShippingThreshold, 100);
+  assert.equal(settingsResponse.body.contactEmail, "negozio@example.com");
+  const publicSettings = await jsonRequest("/api/public");
+  assert.equal(publicSettings.body.settings.promoBannerEnabled, false);
+  const homePage = await fetch(`${baseUrl}/`);
+  assert.match(await homePage.text(), /<title>Negozio test<\/title>/);
+
+  const createdCoupon = await jsonRequest("/api/admin/coupons", adminOptions("POST", {
+    code: "TEST10",
+    discountType: "percent",
+    discountValue: 10,
+    minimumSubtotal: 20,
+    usageLimit: 5,
+    expiresAt: "",
+    active: true
+  }));
+  assert.equal(createdCoupon.response.status, 201);
+  const coupons = await jsonRequest("/api/admin/coupons", adminOptions("GET"));
+  assert.equal(coupons.body[0].code, "TEST10");
+  assert.equal(coupons.body[0].discountValue, 10);
+  const duplicateCoupon = await jsonRequest("/api/admin/coupons", adminOptions("POST", {
+    code: "test10",
+    discountType: "percent",
+    discountValue: 10,
+    minimumSubtotal: 0,
+    usageLimit: 0,
+    expiresAt: "",
+    active: true
+  }));
+  assert.equal(duplicateCoupon.response.status, 409);
+  const invalidCoupon = await jsonRequest("/api/admin/coupons", adminOptions("POST", {
+    code: "BAD!",
+    discountType: "percent",
+    discountValue: 101,
+    minimumSubtotal: 0,
+    usageLimit: 0,
+    expiresAt: "",
+    active: true
+  }));
+  assert.equal(invalidCoupon.response.status, 400);
+  const updatedCoupon = await jsonRequest(`/api/admin/coupons/${createdCoupon.body.id}`, adminOptions("PUT", {
+    code: "TEST10",
+    discountType: "fixed",
+    discountValue: 5,
+    minimumSubtotal: 20,
+    usageLimit: 5,
+    expiresAt: "",
+    active: false
+  }));
+  assert.equal(updatedCoupon.response.status, 200);
+  const deletedCoupon = await jsonRequest(`/api/admin/coupons/${createdCoupon.body.id}`, adminOptions("DELETE"));
+  assert.equal(deletedCoupon.response.status, 200);
 
   const order = await jsonRequest("/api/orders", {
     method: "POST",
@@ -160,6 +252,22 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
 
   const orderStatus = await jsonRequest(`/api/admin/orders/${orders.body[0].id}`, adminOptions("PATCH", { status: "In preparazione" }));
   assert.equal(orderStatus.response.status, 200);
+  const trackedOrder = await jsonRequest(`/api/admin/orders/${orders.body[0].id}`, adminOptions("PATCH", {
+    status: "Spedito",
+    trackingCarrier: "Corriere test",
+    trackingNumber: "TRACK-123"
+  }));
+  assert.equal(trackedOrder.response.status, 200);
+  const savedOrder = await jsonRequest("/api/admin/orders", adminOptions("GET"));
+  assert.equal(savedOrder.body[0].trackingCarrier, "Corriere test");
+  assert.equal(savedOrder.body[0].trackingNumber, "TRACK-123");
+  const sales = await jsonRequest("/api/admin/sales?days=30", adminOptions("GET"));
+  assert.equal(sales.response.status, 200);
+  assert.equal(sales.body.orderCount, 1);
+  assert.equal(sales.body.revenue, 79.8);
+  assert.equal(sales.body.topProducts[0].name, "Prodotto di test");
+  const invalidSalesRange = await jsonRequest("/api/admin/sales?days=10", adminOptions("GET"));
+  assert.equal(invalidSalesRange.response.status, 400);
 
   const community = await jsonRequest("/api/admin/community", adminOptions("GET"));
   assert.equal(community.response.status, 200);
