@@ -265,15 +265,20 @@
     .checkout-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; }
     .toast { position: fixed; z-index: 12; right: 22px; bottom: 22px; padding: 13px 18px; background: var(--accent); color: #ffffff; font-size: 12px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
     .toast.is-visible { opacity: 1; transform: translateY(0); }
-    .order-dialog { width: min(460px, calc(100vw - 28px)); max-height: 90vh; overflow-y: auto; padding: 0; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+    .order-dialog { width: min(600px, calc(100vw - 28px)); max-height: 90vh; overflow-y: auto; padding: 0; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
     .order-dialog::backdrop { background: rgba(0, 0, 0, .75); }
     .order-form { padding: 24px; }
     .order-form h2 { margin: 0 0 8px; font-family: var(--sans); font-size: 23px; text-transform: uppercase; }
     .order-form > p { margin: 0 0 20px; color: var(--muted); font-size: 12px; }
     .order-form label { display: block; margin: 0 0 6px; color: var(--muted); font-size: 11px; }
-    .order-form input, .order-form textarea { width: 100%; padding: 11px; border: 1px solid var(--line); background: #11161b; color: var(--ink); }
-    .order-form textarea { min-height: 80px; resize: vertical; }
-    .order-form .field { margin-bottom: 15px; }
+    .order-section { margin: 0 0 16px; padding: 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, .02); }
+    .order-section h3 { margin: 0 0 14px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+    .order-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+    .order-fields .field { min-width: 0; }
+    .order-fields .field-full { grid-column: 1 / -1; }
+    .order-form input, .order-form select { width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 0; background: #11161b; color: var(--ink); }
+    .order-form input:focus-visible, .order-form select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .order-form .coupon-section { margin-bottom: 0; }
     .order-actions { display: flex; gap: 10px; }
     .order-actions button { flex: 1; }
     .order-error { min-height: 18px; margin: 0 0 10px; color: #ff7777; font-size: 11px; }
@@ -327,6 +332,9 @@
       .blog-grid { grid-template-columns: 1fr; gap: 16px; }
       .blog-content { padding: 17px; }
       .newsletter { padding: 66px 20px; }
+      .order-form { padding: 18px; }
+      .order-fields { grid-template-columns: 1fr; }
+      .order-fields .field-full { grid-column: auto; }
       footer { flex-direction: column; padding: 28px 20px; }
       .footer-links { gap: 16px; }
     }
@@ -494,11 +502,30 @@
   <dialog class="order-dialog" id="order-dialog" aria-labelledby="order-title">
     <form class="order-form" id="order-form">
       <h2 id="order-title">Completa l'ordine</h2>
-      <p>Verifica i dati, poi verrai indirizzato alla pagina di pagamento Stripe.</p>
-      <div class="field"><label for="order-name">Nome e cognome</label><input id="order-name" name="name" autocomplete="name" maxlength="120" required></div>
-      <div class="field"><label for="order-email">Email</label><input id="order-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
-      <div class="field"><label for="order-address">Indirizzo di spedizione</label><textarea id="order-address" name="address" autocomplete="street-address" maxlength="400" required></textarea></div>
-      <div class="field"><label for="order-coupon">Codice sconto (facoltativo)</label><input id="order-coupon" name="couponCode" maxlength="30" autocomplete="off"></div>
+      <p>Inserisci i dati di contatto e consegna. Il pagamento sicuro verrà completato su Stripe.</p>
+      <section class="order-section" aria-labelledby="recipient-title">
+        <h3 id="recipient-title">Dati del destinatario</h3>
+        <div class="order-fields">
+          <div class="field"><label for="order-first-name">Nome</label><input id="order-first-name" autocomplete="given-name" maxlength="60" required></div>
+          <div class="field"><label for="order-last-name">Cognome</label><input id="order-last-name" autocomplete="family-name" maxlength="59" required></div>
+          <div class="field field-full"><label for="order-email">Email per conferma e aggiornamenti</label><input id="order-email" type="email" autocomplete="email" maxlength="254" required></div>
+        </div>
+      </section>
+      <section class="order-section" aria-labelledby="shipping-title">
+        <h3 id="shipping-title">Indirizzo di consegna</h3>
+        <div class="order-fields">
+          <div class="field"><label for="order-street">Via o piazza</label><input id="order-street" autocomplete="address-line1" maxlength="160" required></div>
+          <div class="field"><label for="order-house-number">Numero civico / interno</label><input id="order-house-number" autocomplete="address-line2" maxlength="20" required></div>
+          <div class="field"><label for="order-postal-code">CAP</label><input id="order-postal-code" autocomplete="postal-code" maxlength="12" required></div>
+          <div class="field"><label for="order-city">Città</label><input id="order-city" autocomplete="address-level2" maxlength="80" required></div>
+          <div class="field"><label for="order-province">Provincia / regione</label><input id="order-province" autocomplete="address-level1" maxlength="60" required></div>
+          <div class="field"><label for="order-country">Paese</label><input id="order-country" autocomplete="country-name" value="Italia" maxlength="50" required></div>
+        </div>
+      </section>
+      <section class="order-section coupon-section" aria-labelledby="coupon-title">
+        <h3 id="coupon-title">Promozione</h3>
+        <div class="field"><label for="order-coupon">Codice sconto (facoltativo)</label><input id="order-coupon" maxlength="30" autocomplete="off"></div>
+      </section>
       <p class="order-error" id="order-error" role="alert"></p>
       <div class="order-actions">
         <button class="button button-light" id="cancel-order" type="button">Annulla</button>
@@ -760,9 +787,14 @@
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify({
-            name: document.getElementById("order-name").value,
+            name: `${document.getElementById("order-first-name").value.trim()} ${document.getElementById("order-last-name").value.trim()}`,
             email: document.getElementById("order-email").value,
-            address: document.getElementById("order-address").value,
+            address: [
+              `${document.getElementById("order-street").value.trim()} ${document.getElementById("order-house-number").value.trim()}`,
+              `${document.getElementById("order-postal-code").value.trim()} ${document.getElementById("order-city").value.trim()}`,
+              document.getElementById("order-province").value.trim(),
+              document.getElementById("order-country").value.trim()
+            ].join(", "),
             couponCode: document.getElementById("order-coupon").value,
             items: Object.entries(cart).map(([id, quantity]) => ({ id: Number(id), quantity: Number(quantity) }))
           })

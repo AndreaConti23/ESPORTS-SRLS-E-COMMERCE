@@ -41,6 +41,7 @@ Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nel
 - Gestione del catalogo, prezzi, quantità e avvisi di scorte basse.
 - Modifica dei testi della community e del link Discord.
 - Consultazione degli ordini, stato, corriere e codice di tracciamento.
+- Checkout con campi cliente raggruppati per destinatario, contatti e indirizzo di consegna.
 - Statistiche ricavi, ordini pagati e prodotti più venduti.
 - Codici sconto percentuali o fissi collegati ai pagamenti Stripe.
 - Impostazioni di spedizione, contatti, banner promozionali e SEO della home.
