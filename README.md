@@ -66,3 +66,16 @@ Dominio selezionato: `esportssrls.com`.
 7. Prima dell'avvio commerciale sostituisci la chiave test con la chiave live e verifica account Stripe, privacy, condizioni di vendita e spedizioni.
 
 Il database resta sul disco persistente configurato in `/var/data/esports.db`. Le migrazioni aggiungono i nuovi campi senza cancellare i dati esistenti. Conserva backup prima di deploy e modifiche. Stripe gestisce il pagamento; l'ordine viene registrato come pagato dal webhook dopo la conferma Stripe. Le scorte e gli utilizzi dei codici vengono riservati per 35 minuti durante il checkout e rilasciati quando Stripe segnala la scadenza (o al successivo checkout).
+
+### Notifiche email degli ordini
+
+Per ricevere un'email a `esportsrls@legalmail.it` dopo ogni pagamento Stripe confermato, configura in Render:
+
+- `SMTP_HOST`: `sendm.cert.legalmail.it`
+- `SMTP_PORT`: `465`
+- `SMTP_SECURE`: `true` (connessione SSL/TLS)
+- `SMTP_USER`: indirizzo completo della casella Legalmail
+- `SMTP_PASSWORD`: password della casella oppure credenziale SMTP prevista dal tuo account
+- `ORDER_NOTIFICATION_EMAIL`: `esportsrls@legalmail.it`
+
+Le variabili `SMTP_USER` e `SMTP_PASSWORD` sono segrete: inseriscile direttamente nella sezione **Environment** di Render, non nel codice o in chat. Verifica nella guida/area assistenza Legalmail i parametri SMTP validi per il tuo specifico piano. Se l'invio fallisce, l'ordine resta registrato e la notifica viene ritentata automaticamente; i retry Stripe non inviano una seconda email dopo un invio riuscito. L'email contiene numero ordine, dati cliente, articoli e totale.

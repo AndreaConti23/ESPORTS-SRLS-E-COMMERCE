@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
+const nodemailer = require("nodemailer");
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -123,6 +124,13 @@ function createDatabase(dbPath) {
       expires_at TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
       created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS order_email_notifications (
+      order_number TEXT PRIMARY KEY,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'sent')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT NOT NULL,
+      sent_at TEXT
     );
   `);
 
@@ -248,6 +256,44 @@ class HttpError extends Error {
 }
 
 function createAppServer(options = {}) {
+  const smtpHost = process.env.SMTP_HOST;
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPassword = process.env.SMTP_PASSWORD;
+  const smtpConfigured = Boolean(smtpHost && smtpUser && smtpPassword);
+  if ((smtpUser || smtpPassword) && !smtpConfigured) {
+    throw new Error("Configura SMTP_HOST, SMTP_USER e SMTP_PASSWORD insieme per le notifiche ordine.");
+  }
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  if (smtpConfigured && (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
+    throw new Error("SMTP_PORT deve essere un numero di porta valido.");
+  }
+  const emailTransporter = smtpConfigured
+    ? nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: process.env.SMTP_SECURE !== "false",
+      auth: { user: smtpUser, pass: smtpPassword },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000
+    })
+    : null;
+  const sendOrderEmail = options.sendOrderEmail || (emailTransporter
+    ? order => emailTransporter.sendMail({
+      from: process.env.SMTP_FROM || smtpUser,
+      to: process.env.ORDER_NOTIFICATION_EMAIL || "esportsrls@legalmail.it",
+      subject: `Nuovo ordine ${order.orderNumber} - ESPORTS SRLS`,
+      text: [
+        `È arrivato un nuovo ordine pagato: ${order.orderNumber}`,
+        `Cliente: ${order.customerName}`,
+        `Email: ${order.email}`,
+        `Indirizzo: ${order.shippingAddress}`,
+        `Articoli: ${order.items.map(item => `${item.name} x${item.quantity}`).join(", ")}`,
+        `Totale: €${(order.totalCents / 100).toFixed(2)}`
+      ].join("\n"),
+      html: `<h1>Nuovo ordine pagato</h1><p><strong>Ordine:</strong> ${escapeHtml(order.orderNumber)}</p><p><strong>Cliente:</strong> ${escapeHtml(order.customerName)}</p><p><strong>Email:</strong> ${escapeHtml(order.email)}</p><p><strong>Indirizzo:</strong> ${escapeHtml(order.shippingAddress)}</p><ul>${order.items.map(item => `<li>${escapeHtml(item.name)} × ${item.quantity} — €${(item.priceCents / 100).toFixed(2)}</li>`).join("")}</ul><p><strong>Totale:</strong> €${(order.totalCents / 100).toFixed(2)}</p>`
+    })
+    : null);
   const db = createDatabase(options.dbPath || process.env.ESPORTS_DB_PATH || path.join(ROOT, "esports.db"));
   const adminPassword = options.adminPassword || process.env.ESPORTS_ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 12) {
@@ -258,6 +304,7 @@ function createAppServer(options = {}) {
   const passwordHash = crypto.scryptSync(adminPassword, passwordSalt, 64);
   const sessions = new Map();
   const liveVisitors = new Map();
+  const sendingOrderNotifications = new Set();
   const cookieSecure = options.cookieSecure ?? process.env.COOKIE_SECURE === "1";
   const allowedFiles = new Map([
     ["/", ["index.html", "text/html; charset=utf-8"]],
@@ -585,6 +632,46 @@ function createAppServer(options = {}) {
     }
   }
 
+  async function sendPendingOrderNotification(orderNumber, force = false) {
+      if (!sendOrderEmail || sendingOrderNotifications.has(orderNumber)) return;
+      const notification = db.prepare("SELECT * FROM order_email_notifications WHERE order_number = ? AND status = 'pending'").get(orderNumber);
+      if (!notification || (!force && notification.next_attempt_at > new Date().toISOString())) return;
+      const order = db.prepare("SELECT * FROM orders WHERE order_number = ?").get(orderNumber);
+      if (!order) return;
+      sendingOrderNotifications.add(orderNumber);
+      try {
+        await sendOrderEmail({
+          orderNumber: order.order_number,
+          customerName: order.customer_name,
+          email: order.email,
+          shippingAddress: order.shipping_address,
+          items: JSON.parse(order.items_json),
+          totalCents: order.subtotal_cents + order.shipping_cents - order.discount_cents
+        });
+        db.prepare("UPDATE order_email_notifications SET status = 'sent', sent_at = ? WHERE order_number = ? AND status = 'pending'")
+          .run(new Date().toISOString(), orderNumber);
+      } catch (error) {
+        const attempts = notification.attempts + 1;
+        const retryDelayMs = Math.min(60_000 * (2 ** Math.min(attempts - 1, 6)), 60 * 60 * 1000);
+        const nextAttemptAt = new Date(Date.now() + retryDelayMs).toISOString();
+        db.prepare("UPDATE order_email_notifications SET attempts = ?, next_attempt_at = ? WHERE order_number = ? AND status = 'pending'")
+          .run(attempts, nextAttemptAt, orderNumber);
+        console.error(`Invio notifica email per l'ordine ${orderNumber} fallito:`, error.message);
+      } finally {
+        sendingOrderNotifications.delete(orderNumber);
+      }
+    }
+
+  async function retryPendingOrderNotifications() {
+    if (!sendOrderEmail) return;
+    const now = new Date().toISOString();
+    const pending = db.prepare("SELECT order_number FROM order_email_notifications WHERE status = 'pending' AND next_attempt_at <= ?")
+      .all(now);
+    for (const notification of pending) {
+      await sendPendingOrderNotification(notification.order_number);
+    }
+  }
+
   function releaseReservation(orderNumber) {
     return runTransaction(() => {
       const reservation = db.prepare("SELECT * FROM checkout_reservations WHERE order_number = ? AND status = 'pending'").get(orderNumber);
@@ -815,6 +902,8 @@ function createAppServer(options = {}) {
                 .run(reservation.coupon_id);
             }
             db.prepare("UPDATE checkout_reservations SET status = 'paid' WHERE order_number = ?").run(orderNumber);
+            db.prepare("INSERT OR IGNORE INTO order_email_notifications (order_number, next_attempt_at) VALUES (?, ?)")
+              .run(orderNumber, new Date().toISOString());
           });
         } else if (!existing) {
           let orderItems = [];
@@ -834,17 +923,31 @@ function createAppServer(options = {}) {
             orderItems = [];
           }
           const subtotalCents = orderItems.reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
-          db.prepare("INSERT INTO orders (order_number, customer_name, email, shipping_address, items_json, subtotal_cents, status, created_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, 'Pagato', ?, ?)")
-            .run(
-              orderNumber,
-              requireText(metadata.customer_name, "Nome cliente", 120),
-              requireText(metadata.customer_email, "Email cliente", 254),
-              requireText(metadata.shipping_address, "Indirizzo cliente", 400),
-              JSON.stringify(orderItems),
-              subtotalCents,
-              new Date().toISOString(),
-              new Date().toISOString()
-            );
+          runTransaction(() => {
+            const paidAt = new Date().toISOString();
+            db.prepare("INSERT INTO orders (order_number, customer_name, email, shipping_address, items_json, subtotal_cents, status, created_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, 'Pagato', ?, ?)")
+              .run(
+                orderNumber,
+                requireText(metadata.customer_name, "Nome cliente", 120),
+                requireText(metadata.customer_email, "Email cliente", 254),
+                requireText(metadata.shipping_address, "Indirizzo cliente", 400),
+                JSON.stringify(orderItems),
+                subtotalCents,
+                paidAt,
+                paidAt
+              );
+            db.prepare("INSERT OR IGNORE INTO order_email_notifications (order_number, next_attempt_at) VALUES (?, ?)")
+              .run(orderNumber, new Date().toISOString());
+          });
+        }
+        db.prepare("INSERT OR IGNORE INTO order_email_notifications (order_number, next_attempt_at) VALUES (?, ?)")
+          .run(orderNumber, new Date().toISOString());
+        if (sendOrderEmail) {
+          setImmediate(() => sendPendingOrderNotification(orderNumber, true).catch(error => {
+            console.error(`Errore nella notifica email per l'ordine ${orderNumber}:`, error.message);
+          }));
+        } else {
+          console.warn(`Notifica email per l'ordine ${orderNumber} in coda: configurazione SMTP assente.`);
         }
       }
       if (event.type === "checkout.session.expired") {
@@ -1276,7 +1379,23 @@ function createAppServer(options = {}) {
     }
   });
 
-  server.on("close", () => db.close());
+  const notificationRetryTimer = setInterval(() => {
+    retryPendingOrderNotifications().catch(error => {
+      console.error("Errore nel recupero delle notifiche email ordine:", error.message);
+    });
+  }, 60_000);
+  const notificationStartupRetryTimer = setTimeout(() => {
+    retryPendingOrderNotifications().catch(error => {
+      console.error("Errore nel recupero iniziale delle notifiche email ordine:", error.message);
+    });
+  }, 0);
+  notificationRetryTimer.unref();
+  notificationStartupRetryTimer.unref();
+  server.on("close", () => {
+    clearInterval(notificationRetryTimer);
+    clearTimeout(notificationStartupRetryTimer);
+    db.close();
+  });
   return server;
 }
 
