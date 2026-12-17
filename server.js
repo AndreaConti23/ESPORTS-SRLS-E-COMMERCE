@@ -132,6 +132,17 @@ function createDatabase(dbPath) {
       next_attempt_at TEXT NOT NULL,
       sent_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS order_tracking_email_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL,
+      tracking_carrier TEXT NOT NULL,
+      tracking_number TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'sent')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT NOT NULL,
+      sent_at TEXT,
+      UNIQUE(order_id, tracking_carrier, tracking_number)
+    );
   `);
 
   const ensureColumn = (table, column, definition) => {
@@ -294,6 +305,22 @@ function createAppServer(options = {}) {
       html: `<h1>Nuovo ordine pagato</h1><p><strong>Ordine:</strong> ${escapeHtml(order.orderNumber)}</p><p><strong>Cliente:</strong> ${escapeHtml(order.customerName)}</p><p><strong>Email:</strong> ${escapeHtml(order.email)}</p><p><strong>Indirizzo:</strong> ${escapeHtml(order.shippingAddress)}</p><ul>${order.items.map(item => `<li>${escapeHtml(item.name)} × ${item.quantity} — €${(item.priceCents / 100).toFixed(2)}</li>`).join("")}</ul><p><strong>Totale:</strong> €${(order.totalCents / 100).toFixed(2)}</p>`
     })
     : null);
+  const sendTrackingEmail = options.sendTrackingEmail || (emailTransporter
+    ? order => emailTransporter.sendMail({
+      from: process.env.SMTP_FROM || smtpUser,
+      to: order.email,
+      subject: `Il tuo ordine ${order.orderNumber} è stato spedito`,
+      text: [
+        `Ciao ${order.customerName},`,
+        `il tuo ordine ${order.orderNumber} è stato affidato al corriere.`,
+        `Corriere: ${order.trackingCarrier}`,
+        `Codice di tracciamento: ${order.trackingNumber}`,
+        "Puoi usare il codice sul sito o nell'app del corriere per seguire la spedizione.",
+        "ESPORTS SRLS"
+      ].join("\n"),
+      html: `<p>Ciao ${escapeHtml(order.customerName)},</p><p>il tuo ordine <strong>${escapeHtml(order.orderNumber)}</strong> è stato affidato al corriere.</p><p><strong>Corriere:</strong> ${escapeHtml(order.trackingCarrier)}<br><strong>Codice di tracciamento:</strong> ${escapeHtml(order.trackingNumber)}</p><p>Puoi usare il codice sul sito o nell'app del corriere per seguire la spedizione.</p><p>ESPORTS SRLS</p>`
+    })
+    : null);
   const db = createDatabase(options.dbPath || process.env.ESPORTS_DB_PATH || path.join(ROOT, "esports.db"));
   const adminPassword = options.adminPassword || process.env.ESPORTS_ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 12) {
@@ -305,6 +332,7 @@ function createAppServer(options = {}) {
   const sessions = new Map();
   const liveVisitors = new Map();
   const sendingOrderNotifications = new Set();
+  const sendingTrackingNotifications = new Set();
   const cookieSecure = options.cookieSecure ?? process.env.COOKIE_SECURE === "1";
   const allowedFiles = new Map([
     ["/", ["index.html", "text/html; charset=utf-8"]],
@@ -663,12 +691,49 @@ function createAppServer(options = {}) {
     }
 
   async function retryPendingOrderNotifications() {
-    if (!sendOrderEmail) return;
     const now = new Date().toISOString();
-    const pending = db.prepare("SELECT order_number FROM order_email_notifications WHERE status = 'pending' AND next_attempt_at <= ?")
-      .all(now);
-    for (const notification of pending) {
-      await sendPendingOrderNotification(notification.order_number);
+    if (sendOrderEmail) {
+      const pendingOrders = db.prepare("SELECT order_number FROM order_email_notifications WHERE status = 'pending' AND next_attempt_at <= ?")
+        .all(now);
+      for (const notification of pendingOrders) {
+        await sendPendingOrderNotification(notification.order_number);
+      }
+    }
+    if (sendTrackingEmail) {
+      const pendingTracking = db.prepare("SELECT id FROM order_tracking_email_notifications WHERE status = 'pending' AND next_attempt_at <= ?")
+        .all(now);
+      for (const notification of pendingTracking) {
+        await sendPendingTrackingNotification(notification.id);
+      }
+    }
+  }
+
+  async function sendPendingTrackingNotification(notificationId, force = false) {
+    if (!sendTrackingEmail || sendingTrackingNotifications.has(notificationId)) return;
+    const notification = db.prepare("SELECT * FROM order_tracking_email_notifications WHERE id = ? AND status = 'pending'").get(notificationId);
+    if (!notification || (!force && notification.next_attempt_at > new Date().toISOString())) return;
+    const order = db.prepare("SELECT order_number, customer_name, email FROM orders WHERE id = ?").get(notification.order_id);
+    if (!order) return;
+    sendingTrackingNotifications.add(notificationId);
+    try {
+      await sendTrackingEmail({
+        orderNumber: order.order_number,
+        customerName: order.customer_name,
+        email: order.email,
+        trackingCarrier: notification.tracking_carrier,
+        trackingNumber: notification.tracking_number
+      });
+      db.prepare("UPDATE order_tracking_email_notifications SET status = 'sent', sent_at = ? WHERE id = ? AND status = 'pending'")
+        .run(new Date().toISOString(), notificationId);
+    } catch (error) {
+      const attempts = notification.attempts + 1;
+      const retryDelayMs = Math.min(60_000 * (2 ** Math.min(attempts - 1, 6)), 60 * 60 * 1000);
+      const nextAttemptAt = new Date(Date.now() + retryDelayMs).toISOString();
+      db.prepare("UPDATE order_tracking_email_notifications SET attempts = ?, next_attempt_at = ? WHERE id = ? AND status = 'pending'")
+        .run(attempts, nextAttemptAt, notificationId);
+      console.error(`Invio email tracking per l'ordine ${order.order_number} fallito:`, error.message);
+    } finally {
+      sendingTrackingNotifications.delete(notificationId);
     }
   }
 
@@ -1262,10 +1327,28 @@ function createAppServer(options = {}) {
       if (!allowedStatuses.includes(body.status)) throw new HttpError(400, "Stato ordine non valido.");
       const trackingCarrier = typeof body.trackingCarrier === "string" ? body.trackingCarrier.trim().slice(0, 80) : "";
       const trackingNumber = typeof body.trackingNumber === "string" ? body.trackingNumber.trim().slice(0, 120) : "";
+      const orderId = Number(orderRoute[1]);
       const result = db.prepare("UPDATE orders SET status = ?, tracking_carrier = ?, tracking_number = ?, paid_at = CASE WHEN ? IN ('Pagato', 'In preparazione', 'Spedito') THEN COALESCE(paid_at, ?) ELSE paid_at END WHERE id = ?")
-        .run(body.status, trackingCarrier, trackingNumber, body.status, new Date().toISOString(), Number(orderRoute[1]));
+        .run(body.status, trackingCarrier, trackingNumber, body.status, new Date().toISOString(), orderId);
       if (result.changes === 0) throw new HttpError(404, "Ordine non trovato.");
-      sendJson(res, 200, { ok: true });
+      let trackingNotificationId = null;
+      if (body.status === "Spedito" && trackingCarrier && trackingNumber) {
+        db.prepare("INSERT OR IGNORE INTO order_tracking_email_notifications (order_id, tracking_carrier, tracking_number, next_attempt_at) VALUES (?, ?, ?, ?)")
+          .run(orderId, trackingCarrier, trackingNumber, new Date().toISOString());
+        const notification = db.prepare("SELECT id, status FROM order_tracking_email_notifications WHERE order_id = ? AND tracking_carrier = ? AND tracking_number = ?")
+          .get(orderId, trackingCarrier, trackingNumber);
+        if (notification.status === "pending") trackingNotificationId = notification.id;
+      }
+      sendJson(res, 200, { ok: true, trackingNotificationQueued: trackingNotificationId !== null });
+      if (trackingNotificationId !== null) {
+        if (sendTrackingEmail) {
+          setImmediate(() => sendPendingTrackingNotification(trackingNotificationId, true).catch(error => {
+            console.error("Errore nella notifica tracking al cliente:", error.message);
+          }));
+        } else {
+          console.warn(`Email tracking per l'ordine ${orderId} in coda: configurazione SMTP assente.`);
+        }
+      }
       return;
     }
 

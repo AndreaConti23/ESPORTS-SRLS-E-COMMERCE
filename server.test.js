@@ -8,9 +8,14 @@ const { createAppServer } = require("./server");
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "esports-admin-test-"));
 const sentOrderEmails = [];
+const sentTrackingEmails = [];
 let resolveOrderEmail;
 const orderEmailSent = new Promise(resolve => {
   resolveOrderEmail = resolve;
+});
+let resolveTrackingEmail;
+const trackingEmailSent = new Promise(resolve => {
+  resolveTrackingEmail = resolve;
 });
 const server = createAppServer({
   dbPath: path.join(tempDir, "test.db"),
@@ -18,6 +23,10 @@ const server = createAppServer({
   sendOrderEmail: async order => {
     sentOrderEmails.push(order);
     resolveOrderEmail(order);
+  },
+  sendTrackingEmail: async order => {
+    sentTrackingEmails.push(order);
+    resolveTrackingEmail(order);
   }
 });
 let baseUrl;
@@ -387,6 +396,20 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
     trackingNumber: "TRACK-123"
   }));
   assert.equal(trackedOrder.response.status, 200);
+  assert.equal(trackedOrder.body.trackingNotificationQueued, true);
+  await trackingEmailSent;
+  assert.equal(sentTrackingEmails.length, 1);
+  assert.equal(sentTrackingEmails[0].email, "cliente@example.com");
+  assert.equal(sentTrackingEmails[0].trackingCarrier, "Corriere test");
+  assert.equal(sentTrackingEmails[0].trackingNumber, "TRACK-123");
+  const repeatedTrackingSave = await jsonRequest(`/api/admin/orders/${orders.body[0].id}`, adminOptions("PATCH", {
+    status: "Spedito",
+    trackingCarrier: "Corriere test",
+    trackingNumber: "TRACK-123"
+  }));
+  assert.equal(repeatedTrackingSave.body.trackingNotificationQueued, false);
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(sentTrackingEmails.length, 1);
   const savedOrder = await jsonRequest("/api/admin/orders", adminOptions("GET"));
   assert.equal(savedOrder.body[0].trackingCarrier, "Corriere test");
   assert.equal(savedOrder.body[0].trackingNumber, "TRACK-123");

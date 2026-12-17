@@ -273,7 +273,7 @@
         <section id="orders-panel" hidden>
           <div class="panel-heading"><div><h2>Ordini</h2><p>Consulta gli ordini ricevuti e aggiorna il loro stato.</p></div></div>
           <div class="card table-wrap" id="orders-table"></div>
-          <p class="help">Gli ordini pagati tramite Stripe vengono registrati automaticamente. Inserisci corriere e codice di tracciamento quando prepari la spedizione.</p>
+          <p class="help">Gli ordini pagati tramite Stripe vengono registrati automaticamente. Per inviare il tracking al cliente, inserisci corriere e codice, imposta lo stato su “Spedito” e premi Salva: riceverà un'email con i dati di tracciamento.</p>
         </section>
 
         <section id="sales-panel" hidden>
@@ -490,11 +490,13 @@
       const status = document.querySelector(`[data-order-status="${orderId}"]`).value;
       const trackingCarrier = document.querySelector(`[data-order-carrier="${orderId}"]`).value;
       const trackingNumber = document.querySelector(`[data-order-tracking="${orderId}"]`).value;
-      await request(`/api/admin/orders/${orderId}`, {
+      const result = await request(`/api/admin/orders/${orderId}`, {
         method: "PATCH",
         body: JSON.stringify({ status, trackingCarrier, trackingNumber })
       });
-      notify("Ordine e tracciamento aggiornati.");
+      notify(result.trackingNotificationQueued
+        ? "Tracking salvato: notifica email al cliente accodata."
+        : "Ordine e tracciamento aggiornati.");
     }
 
     function renderCoupons() {

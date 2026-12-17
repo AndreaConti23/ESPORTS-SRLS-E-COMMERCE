@@ -79,3 +79,5 @@ Per ricevere un'email a `esportsrls@legalmail.it` dopo ogni pagamento Stripe con
 - `ORDER_NOTIFICATION_EMAIL`: `esportsrls@legalmail.it`
 
 Le variabili `SMTP_USER` e `SMTP_PASSWORD` sono segrete: inseriscile direttamente nella sezione **Environment** di Render, non nel codice o in chat. Verifica nella guida/area assistenza Legalmail i parametri SMTP validi per il tuo specifico piano. Se l'invio fallisce, l'ordine resta registrato e la notifica viene ritentata automaticamente; i retry Stripe non inviano una seconda email dopo un invio riuscito. L'email contiene numero ordine, dati cliente, articoli e totale.
+
+Nel pannello **Ordini**, inserisci corriere e codice di tracciamento, imposta lo stato su **Spedito** e salva: il cliente riceve un'email con i dati di tracking. Le notifiche di spedizione vengono ritentate in caso di errore e non vengono duplicate se salvi di nuovo gli stessi dati.
