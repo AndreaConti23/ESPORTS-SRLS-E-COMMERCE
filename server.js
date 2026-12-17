@@ -737,7 +737,7 @@ function createAppServer(options = {}) {
         params.set(`line_items[${index}][quantity]`, String(item.quantity));
         params.set(`line_items[${index}][price_data][currency]`, "eur");
         params.set(`line_items[${index}][price_data][unit_amount]`, String(item.priceCents));
-        params.set(`line_items[${index}][product_data][name]`, item.name);
+        params.set(`line_items[${index}][price_data][product_data][name]`, item.name);
       });
 
       if (shippingCents > 0) {

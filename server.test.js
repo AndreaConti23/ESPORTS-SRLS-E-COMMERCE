@@ -58,6 +58,45 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   });
   assert.equal(checkoutWithoutStripe.response.status, 503);
 
+  const originalFetch = global.fetch;
+  const originalStripeKey = process.env.STRIPE_SECRET_KEY;
+  let stripeCheckoutParams;
+  process.env.STRIPE_SECRET_KEY = "sk_test_placeholder_for_test";
+  global.fetch = async (input, options) => {
+    if (String(input) === "https://api.stripe.com/v1/checkout/sessions") {
+      stripeCheckoutParams = new URLSearchParams(options.body);
+      return new Response(JSON.stringify({
+        id: "cs_test_checkout",
+        url: "https://checkout.stripe.com/c/pay/test",
+        expires_at: Math.floor(Date.now() / 1000) + 35 * 60
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return originalFetch(input, options);
+  };
+  let stripeCheckout;
+  try {
+    stripeCheckout = await jsonRequest("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Cliente Test",
+        email: "cliente@example.com",
+        address: "Via di test 1",
+        items: [{ id: 1, quantity: 1 }]
+      })
+    });
+  } finally {
+    global.fetch = originalFetch;
+    if (originalStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = originalStripeKey;
+  }
+  assert.equal(stripeCheckout.response.status, 200);
+  assert.equal(stripeCheckout.body.url, "https://checkout.stripe.com/c/pay/test");
+  assert.equal(stripeCheckoutParams.get("line_items[0][price_data][currency]"), "eur");
+  assert.equal(stripeCheckoutParams.get("line_items[0][price_data][unit_amount]"), "8900");
+  assert.equal(stripeCheckoutParams.get("line_items[0][price_data][product_data][name]"), "Phantom X Pro");
+  assert.equal(stripeCheckoutParams.has("line_items[0][product_data][name]"), false);
+
   const unauthenticated = await jsonRequest("/api/admin/posts");
   assert.equal(unauthenticated.response.status, 401);
   const unauthenticatedMonitoring = await jsonRequest("/api/admin/monitoring");
