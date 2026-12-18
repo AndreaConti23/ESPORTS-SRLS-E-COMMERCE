@@ -7,24 +7,78 @@ const nodemailer = require("nodemailer");
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_PRODUCT_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_PRODUCT_IMAGE_BODY_BYTES = 6 * 1024 * 1024;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const STRIPE_API_URL = "https://api.stripe.com/v1";
+const adminRoleSections = {
+  admin: ["overview", "posts", "products", "community", "orders", "sales", "coupons", "settings", "monitoring", "users", "site-copy"],
+  orders: ["orders"],
+  content: ["posts", "products", "community", "site-copy"]
+};
+const adminRoleLabels = { admin: "Amministratore", orders: "Ordini", content: "Contenuti" };
 
 const initialProducts = [
-  ["Phantom X Pro", "Mouse wireless · 26K DPI", "Mouse", 8900, "Scelto dai player", "https://images.unsplash.com/photo-1527814050087-3793815479db?auto=format&fit=crop&w=900&q=80", "Mouse da gaming nero"],
-  ["Strike 75", "Tastiera meccanica · RGB", "Tastiere", 12900, "Hot swap", "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=80", "Tastiera meccanica da gaming"],
-  ["Pulse H7", "Headset wireless · 7.1", "Audio", 11900, "", "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80", "Cuffie over-ear nere"],
-  ["ESPORTS SRLS Team Jersey", "Jersey performance · Black", "Apparel", 5900, "Nuovo drop", "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=80", "Maglia sportiva nera"],
-  ["Control XL", "Mousepad speed · 900×400 mm", "Mouse", 3900, "", "https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&w=900&q=80", "Mousepad nero per gaming"],
-  ["Trigger Pro", "Controller wireless · PC", "Controller", 7900, "Bestseller", "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?auto=format&fit=crop&w=900&q=80", "Controller da gaming"],
-  ["Strike 60", "Tastiera compatta · RGB", "Tastiere", 9900, "", "https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=900&q=80", "Tastiera compatta da gaming"],
-  ["ESPORTS SRLS Oversized", "Felpa premium · Carbon", "Apparel", 7400, "Limited", "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=80", "Felpa nera con cappuccio"]
+  ["Phantom X Pro", "Mouse wireless · 26K DPI", "Mouse", 8900, "Scelto dai player", "https://images.unsplash.com/photo-1527814050087-3793815479db?auto=format&fit=crop&w=900&q=80", "Mouse da gaming nero", "Mouse wireless pensato per chi cerca controllo e precisione durante il gioco. Il sensore arriva fino a 26.000 DPI: una periferica versatile da inserire nel proprio setup competitivo."],
+  ["Strike 75", "Tastiera meccanica · RGB", "Tastiere", 12900, "Hot swap", "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=80", "Tastiera meccanica da gaming", "Tastiera meccanica RGB pensata per accompagnare sessioni di gioco e uso quotidiano. Il design hot swap consente di personalizzare l'esperienza scegliendo switch compatibili con le proprie preferenze."],
+  ["Pulse H7", "Headset wireless · 7.1", "Audio", 11900, "", "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80", "Cuffie over-ear nere", "Headset wireless over-ear con audio surround 7.1, adatto a partite, comunicazione in squadra e ascolto quotidiano. Un look essenziale per completare la postazione."],
+  ["ESPORTS SRLS Team Jersey", "Jersey performance · Black", "Apparel", 5900, "Nuovo drop", "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=80", "Maglia sportiva nera", "Jersey ESPORTS SRLS nera dal taglio sportivo, pensata per rappresentare il team durante gli eventi e nella vita di tutti i giorni."],
+  ["Control XL", "Mousepad speed · 900×400 mm", "Mouse", 3900, "", "https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&w=900&q=80", "Mousepad nero per gaming", "Mousepad formato XL da 900 × 400 mm, con superficie pensata per lasciare spazio ai movimenti del mouse e organizzare meglio la postazione."],
+  ["Trigger Pro", "Controller wireless · PC", "Controller", 7900, "Bestseller", "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?auto=format&fit=crop&w=900&q=80", "Controller da gaming", "Controller wireless per PC, pensato per giocare con la libertà di movimento di un setup senza cavi."],
+  ["Strike 60", "Tastiera compatta · RGB", "Tastiere", 9900, "", "https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=900&q=80", "Tastiera compatta da gaming", "Tastiera compatta RGB che libera spazio sulla scrivania mantenendo una postazione ordinata per gioco e lavoro."],
+  ["ESPORTS SRLS Oversized", "Felpa premium · Carbon", "Apparel", 7400, "Limited", "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=80", "Felpa nera con cappuccio", "Felpa nera oversize ESPORTS SRLS dal look essenziale, pensata per portare i colori del team anche fuori dalla postazione."]
 ];
 
 const initialPosts = [
   ["Costruisci il setup competitivo: da dove iniziare", "Setup", "Le priorità per scegliere le periferiche giuste senza sprecare il budget.", "Parti da ciò che usi ogni match: mouse, tastiera e audio. Scegli un mouse comodo per la tua presa, una tastiera affidabile e un headset che ti permetta di comunicare con il team. Aggiorna il resto del setup un pezzo alla volta.", "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1000&q=80", "2026-11-18", 1],
   ["Switch meccanici: quale scegliere per il tuo stile", "Gear guide", "Lineari, tattili o clicky? Ecco cosa cambia nella pratica e in partita.", "Gli switch lineari hanno una corsa fluida, quelli tattili offrono un riscontro sotto il dito e i clicky aggiungono un feedback sonoro. Non esiste una scelta universale: prova diverse sensazioni e considera anche il rumore nel tuo spazio di gioco.", "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=1000&q=80", "2026-11-05", 1],
   ["Routine pre-match: prepara setup e concentrazione", "Performance", "Piccoli controlli prima della queue per entrare in partita con la testa giusta.", "Regola sedia e monitor, controlla sensibilità e audio, libera la scrivania e fai qualche minuto di riscaldamento. Una routine breve e ripetibile aiuta a concentrarsi, senza trasformare la preparazione in un'altra fonte di stress.", "https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=1000&q=80", "2026-10-22", 1]
+];
+
+const initialSiteCopy = {
+  heroKicker: "Il tuo game. Il tuo setup.",
+  heroTitle: "Gioca.\nConquista.",
+  heroDescription: "Periferiche, apparel e accessori e-sports scelti per chi entra in partita per fare la differenza.",
+  heroCta: "Scopri il gear",
+  setupPerk: "Gear per ogni playstyle",
+  returnsPerk: "Reso semplice entro 30 giorni",
+  shopKicker: "ESPORTS SRLS gear shop",
+  shopTitle: "Setup da pro.",
+  shopDescription: "Mouse, tastiere, audio e apparel: trova il gear giusto per il tuo prossimo livello.",
+  communityCta: "Unisciti su Discord",
+  blogKicker: "ESPORTS SRLS / INSIGHTS",
+  blogTitle: "Dentro il game.",
+  blogDescription: "Guide, setup e storie dalla scena e-sports: idee pratiche per giocare al tuo meglio.",
+  newsletterKicker: "Drop, novità e community",
+  newsletterTitle: "Entra nel team.",
+  newsletterDescription: "Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS SRLS.",
+  newsletterEmailPlaceholder: "La tua email",
+  newsletterButton: "Iscriviti ↗",
+  newsletterSuccess: "GG! Iscrizione simulata in questa demo.",
+  footerNote: "Gear up. Play your game."
+};
+
+const siteCopyFields = [
+  ["heroKicker", "hero_kicker", "Sottotitolo hero", 120],
+  ["heroTitle", "hero_title", "Titolo hero", 120],
+  ["heroDescription", "hero_description", "Descrizione hero", 500],
+  ["heroCta", "hero_cta", "Pulsante hero", 80],
+  ["setupPerk", "setup_perk", "Vantaggio setup", 80],
+  ["returnsPerk", "returns_perk", "Vantaggio resi", 80],
+  ["shopKicker", "shop_kicker", "Sottotitolo catalogo", 120],
+  ["shopTitle", "shop_title", "Titolo catalogo", 120],
+  ["shopDescription", "shop_description", "Descrizione catalogo", 500],
+  ["communityCta", "community_cta", "Pulsante community", 80],
+  ["blogKicker", "blog_kicker", "Sottotitolo blog", 120],
+  ["blogTitle", "blog_title", "Titolo blog", 120],
+  ["blogDescription", "blog_description", "Descrizione blog", 500],
+  ["newsletterKicker", "newsletter_kicker", "Sottotitolo newsletter", 120],
+  ["newsletterTitle", "newsletter_title", "Titolo newsletter", 120],
+  ["newsletterDescription", "newsletter_description", "Descrizione newsletter", 300],
+  ["newsletterEmailPlaceholder", "newsletter_email_placeholder", "Placeholder email newsletter", 80],
+  ["newsletterButton", "newsletter_button", "Pulsante newsletter", 80],
+  ["newsletterSuccess", "newsletter_success", "Conferma newsletter", 180],
+  ["footerNote", "footer_note", "Testo footer", 120]
 ];
 
 const initialMonitoringColumns = [
@@ -47,7 +101,9 @@ function createDatabase(dbPath) {
       price_cents INTEGER NOT NULL CHECK(price_cents >= 0),
       tag TEXT NOT NULL DEFAULT '',
       image_url TEXT NOT NULL,
-      alt_text TEXT NOT NULL
+      alt_text TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      images_json TEXT NOT NULL DEFAULT '[]'
     );
     CREATE TABLE IF NOT EXISTS posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,6 +138,16 @@ function createDatabase(dbPath) {
       total_page_views INTEGER NOT NULL DEFAULT 0
     );
     INSERT OR IGNORE INTO analytics (id, total_page_views) VALUES (1, 0);
+    CREATE TABLE IF NOT EXISTS admin_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_salt TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('admin', 'orders', 'content')),
+      active INTEGER NOT NULL DEFAULT 1,
+      is_bootstrap INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS monitoring (
       id INTEGER PRIMARY KEY CHECK(id = 1),
       columns_json TEXT NOT NULL,
@@ -98,6 +164,29 @@ function createDatabase(dbPath) {
       contact_phone TEXT NOT NULL DEFAULT '',
       seo_title TEXT NOT NULL DEFAULT 'ESPORTS SRLS — Gear da competizione',
       seo_description TEXT NOT NULL DEFAULT 'Gear e abbigliamento e-sports per portare il tuo game al livello successivo.'
+    );
+    CREATE TABLE IF NOT EXISTS site_copy (
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      hero_kicker TEXT NOT NULL,
+      hero_title TEXT NOT NULL,
+      hero_description TEXT NOT NULL,
+      hero_cta TEXT NOT NULL,
+      setup_perk TEXT NOT NULL,
+      returns_perk TEXT NOT NULL,
+      shop_kicker TEXT NOT NULL,
+      shop_title TEXT NOT NULL,
+      shop_description TEXT NOT NULL,
+      community_cta TEXT NOT NULL,
+      blog_kicker TEXT NOT NULL,
+      blog_title TEXT NOT NULL,
+      blog_description TEXT NOT NULL,
+      newsletter_kicker TEXT NOT NULL,
+      newsletter_title TEXT NOT NULL,
+      newsletter_description TEXT NOT NULL,
+      newsletter_email_placeholder TEXT NOT NULL,
+      newsletter_button TEXT NOT NULL,
+      newsletter_success TEXT NOT NULL,
+      footer_note TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS coupons (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -153,6 +242,8 @@ function createDatabase(dbPath) {
   };
   ensureColumn("products", "stock_quantity", "INTEGER NOT NULL DEFAULT -1");
   ensureColumn("products", "low_stock_threshold", "INTEGER NOT NULL DEFAULT 5");
+  ensureColumn("products", "description", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("products", "images_json", "TEXT NOT NULL DEFAULT '[]'");
   ensureColumn("posts", "seo_title", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("posts", "seo_description", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("orders", "shipping_cents", "INTEGER NOT NULL DEFAULT 0");
@@ -164,10 +255,25 @@ function createDatabase(dbPath) {
   db.prepare("UPDATE orders SET paid_at = created_at WHERE paid_at IS NULL AND status IN ('Pagato', 'In preparazione', 'Spedito')").run();
   db.prepare("INSERT OR IGNORE INTO store_settings (id, free_shipping_threshold_cents, promo_banner_enabled, promo_banner_text) VALUES (1, 9900, 1, ?)")
     .run("Spedizione gratuita da 99€ · Gear pronto per il prossimo match");
+  const siteCopyColumns = siteCopyFields.map(([, column]) => column);
+  db.prepare(`INSERT OR IGNORE INTO site_copy (id, ${siteCopyColumns.join(", ")}) VALUES (1, ${siteCopyFields.map(() => "?").join(", ")})`)
+    .run(...siteCopyFields.map(([key]) => initialSiteCopy[key]));
 
   if (db.prepare("SELECT COUNT(*) AS count FROM products").get().count === 0) {
-    const insert = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    for (const product of initialProducts) insert.run(...product);
+    const insert = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text, description, images_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    for (const [name, detail, category, price, tag, image, alt, description] of initialProducts) {
+      insert.run(name, detail, category, price, tag, image, alt, description, JSON.stringify([image]));
+    }
+  } else {
+    const updateDescription = db.prepare("UPDATE products SET description = ? WHERE name = ? AND description = ''");
+    const updateImages = db.prepare("UPDATE products SET images_json = ? WHERE name = ? AND images_json = '[]'");
+    const updateExisting = db.prepare("SELECT name, image_url FROM products WHERE description = '' OR images_json = '[]'").all();
+    const descriptions = new Map(initialProducts.map(([name, , , , , , , description]) => [name, description]));
+    for (const product of updateExisting) {
+      const description = descriptions.get(product.name);
+      if (description) updateDescription.run(description, product.name);
+      updateImages.run(JSON.stringify([product.image_url]), product.name);
+    }
   }
   if (db.prepare("SELECT COUNT(*) AS count FROM posts").get().count === 0) {
     const insert = db.prepare("INSERT INTO posts (title, category, summary, body, image_url, published_at, published) VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -190,17 +296,22 @@ function createDatabase(dbPath) {
 }
 
 function publicProduct(row) {
+  const savedImages = JSON.parse(row.images_json || "[]");
+  const images = Array.isArray(savedImages) && savedImages.length ? savedImages : [row.image_url];
   return {
     id: row.id,
     name: row.name,
     detail: row.detail,
+    description: row.description || row.detail,
     category: row.category,
     price: row.price_cents / 100,
     tag: row.tag,
     image: row.image_url,
+    images,
     alt: row.alt_text,
     stockQuantity: row.stock_quantity >= 0 ? row.stock_quantity : null,
-    lowStockThreshold: row.low_stock_threshold
+    lowStockThreshold: row.low_stock_threshold,
+    url: `/prodotti/${row.id}/${slugify(row.name)}`
   };
 }
 
@@ -246,6 +357,13 @@ function validImageUrl(value) {
   }
 }
 
+function validProductImage(value) {
+  return validImageUrl(value) || (
+    typeof value === "string" &&
+    /^\/uploads\/products\/[a-f0-9]{32}\.(?:jpg|png|webp)$/.test(value)
+  );
+}
+
 function requireText(value, label, maxLength) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > maxLength) {
     throw new HttpError(400, `${label} non valido.`);
@@ -264,6 +382,46 @@ class HttpError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function adminUsernameInput(value) {
+  const username = requireText(value, "Nome utente", 32).toLowerCase();
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+    throw new HttpError(400, "Il nome utente deve contenere 3-32 lettere, numeri, punti, trattini o underscore.");
+  }
+  return username;
+}
+
+function adminPasswordInput(value) {
+  if (typeof value !== "string" || value.length < 12 || value.length > 128) {
+    throw new HttpError(400, "La password deve contenere da 12 a 128 caratteri.");
+  }
+  return value;
+}
+
+function adminRoleInput(value) {
+  if (!Object.hasOwn(adminRoleSections, value)) throw new HttpError(400, "Ruolo amministratore non valido.");
+  return value;
+}
+
+function createPasswordHash(password) {
+  const salt = crypto.randomBytes(16);
+  return {
+    salt: salt.toString("hex"),
+    hash: crypto.scryptSync(password, salt, 64).toString("hex")
+  };
+}
+
+function adminUserSummary(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    roleLabel: adminRoleLabels[user.role],
+    active: Boolean(user.active),
+    isBootstrap: Boolean(user.is_bootstrap),
+    sections: adminRoleSections[user.role]
+  };
 }
 
 function createAppServer(options = {}) {
@@ -321,15 +479,26 @@ function createAppServer(options = {}) {
       html: `<p>Ciao ${escapeHtml(order.customerName)},</p><p>il tuo ordine <strong>${escapeHtml(order.orderNumber)}</strong> è stato affidato al corriere.</p><p><strong>Corriere:</strong> ${escapeHtml(order.trackingCarrier)}<br><strong>Codice di tracciamento:</strong> ${escapeHtml(order.trackingNumber)}</p><p>Puoi usare il codice sul sito o nell'app del corriere per seguire la spedizione.</p><p>ESPORTS SRLS</p>`
     })
     : null);
-  const db = createDatabase(options.dbPath || process.env.ESPORTS_DB_PATH || path.join(ROOT, "esports.db"));
+  const dbPath = options.dbPath || process.env.ESPORTS_DB_PATH || path.join(ROOT, "esports.db");
+  const productImageDir = options.productImageDir || process.env.PRODUCT_IMAGE_DIR || path.join(path.dirname(dbPath), "product-images");
+  const db = createDatabase(dbPath);
   const adminPassword = options.adminPassword || process.env.ESPORTS_ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 12) {
     db.close();
     throw new Error("Imposta ESPORTS_ADMIN_PASSWORD con almeno 12 caratteri prima di avviare il server.");
   }
-  const passwordSalt = crypto.randomBytes(16);
-  const passwordHash = crypto.scryptSync(adminPassword, passwordSalt, 64);
+  const bootstrapHash = createPasswordHash(adminPassword);
+  const bootstrapUser = db.prepare("SELECT id FROM admin_users WHERE is_bootstrap = 1").get();
+  if (bootstrapUser) {
+    db.prepare("UPDATE admin_users SET username = 'admin', password_salt = ?, password_hash = ?, role = 'admin', active = 1 WHERE id = ?")
+      .run(bootstrapHash.salt, bootstrapHash.hash, bootstrapUser.id);
+  } else {
+    db.prepare("INSERT INTO admin_users (username, password_salt, password_hash, role, active, is_bootstrap, created_at) VALUES ('admin', ?, ?, 'admin', 1, 1, ?)")
+      .run(bootstrapHash.salt, bootstrapHash.hash, new Date().toISOString());
+  }
   const sessions = new Map();
+  const dummyPasswordSalt = crypto.randomBytes(16);
+  const dummyPasswordHash = crypto.scryptSync("invalid-admin-login", dummyPasswordSalt, 64);
   const liveVisitors = new Map();
   const sendingOrderNotifications = new Set();
   const sendingTrackingNotifications = new Set();
@@ -346,7 +515,7 @@ function createAppServer(options = {}) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' https://images.unsplash.com data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
   }
 
   function sendJson(res, status, value, extraHeaders = {}) {
@@ -368,25 +537,35 @@ function createAppServer(options = {}) {
       sessions.delete(token);
       return null;
     }
+    const user = db.prepare("SELECT id, username, role, active FROM admin_users WHERE id = ?").get(session.userId);
+    if (!user || !user.active) {
+      sessions.delete(token);
+      return null;
+    }
+    session.username = user.username;
+    session.role = user.role;
     session.expiresAt = Date.now() + SESSION_TTL_MS;
     return session;
   }
 
-  function requireAdmin(req) {
+  function requireAdmin(req, permission = "admin") {
     const session = sessionFor(req);
     if (!session) throw new HttpError(401, "Accesso amministratore richiesto.");
     if (!["GET", "HEAD"].includes(req.method) && req.headers["x-csrf-token"] !== session.csrfToken) {
       throw new HttpError(403, "Token di sicurezza non valido. Ricarica il pannello.");
     }
+    if (permission && !adminRoleSections[session.role].includes(permission)) {
+      throw new HttpError(403, "Il tuo account non è autorizzato a questa operazione.");
+    }
     return session;
   }
 
-  async function readJson(req) {
+  async function readJson(req, maxBytes = MAX_BODY_BYTES) {
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) throw new HttpError(413, "Richiesta troppo grande.");
+      if (size > maxBytes) throw new HttpError(413, "Richiesta troppo grande.");
       chunks.push(chunk);
     }
     try {
@@ -426,7 +605,12 @@ function createAppServer(options = {}) {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Dati prodotto non validi.");
     const price = Number(value.price);
     if (!Number.isFinite(price) || price < 0 || price > 100000) throw new HttpError(400, "Prezzo non valido.");
-    if (!validImageUrl(value.image)) throw new HttpError(400, "Inserisci un URL immagine http o https valido.");
+    const images = Array.isArray(value.images)
+      ? value.images.map(image => typeof image === "string" ? image.trim() : image)
+      : [value.image];
+    if (images.length < 1 || images.length > 15 || images.some(image => !validProductImage(image))) {
+      throw new HttpError(400, "Inserisci da 1 a 15 URL immagine http/https o immagini caricate valide.");
+    }
     const stockQuantity = value.stockQuantity === "" || value.stockQuantity === null || value.stockQuantity === undefined
       ? -1
       : Number(value.stockQuantity);
@@ -442,10 +626,14 @@ function createAppServer(options = {}) {
     return {
       name: requireText(value.name, "Nome prodotto", 120),
       detail: requireText(value.detail, "Dettaglio prodotto", 200),
+      description: typeof value.description === "string" && value.description.trim()
+        ? requireText(value.description, "Descrizione prodotto", 10000)
+        : requireText(value.detail, "Descrizione prodotto", 200),
       category: requireText(value.category, "Categoria", 60),
       priceCents: Math.round(price * 100),
       tag: typeof value.tag === "string" ? value.tag.trim().slice(0, 60) : "",
-      image: value.image,
+      image: images[0],
+      images,
       alt: requireText(value.alt, "Testo alternativo", 200),
       stockQuantity,
       lowStockThreshold
@@ -555,6 +743,20 @@ function createAppServer(options = {}) {
     };
   }
 
+  function siteCopyInput(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new HttpError(400, "Testi del sito non validi.");
+    }
+    return Object.fromEntries(siteCopyFields.map(([key, , label, maxLength]) => [
+      key,
+      requireText(value[key], label, maxLength)
+    ]));
+  }
+
+  function publicSiteCopy(row) {
+    return Object.fromEntries(siteCopyFields.map(([key, column]) => [key, row[column]]));
+  }
+
   function adminCoupon(row) {
     return {
       id: row.id,
@@ -610,8 +812,8 @@ function createAppServer(options = {}) {
     return { columns, rows };
   }
 
-  function getAdminCollection(req, res, table) {
-    requireAdmin(req);
+  function getAdminCollection(req, res, table, permission) {
+    requireAdmin(req, permission);
     const rows = table === "products"
       ? db.prepare("SELECT * FROM products ORDER BY id DESC").all().map(publicProduct)
       : db.prepare("SELECT * FROM posts ORDER BY published_at DESC, id DESC").all().map(publicPost);
@@ -619,22 +821,22 @@ function createAppServer(options = {}) {
   }
 
   function saveProduct(req, res, id, body) {
-    requireAdmin(req);
+    requireAdmin(req, "products");
     const product = productInput(body);
     if (id === null) {
-      const result = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text, stock_quantity, low_stock_threshold) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, product.stockQuantity, product.lowStockThreshold);
+      const result = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text, stock_quantity, low_stock_threshold, description, images_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, product.stockQuantity, product.lowStockThreshold, product.description, JSON.stringify(product.images));
       sendJson(res, 201, { id: Number(result.lastInsertRowid) });
       return;
     }
-    const result = db.prepare("UPDATE products SET name = ?, detail = ?, category = ?, price_cents = ?, tag = ?, image_url = ?, alt_text = ?, stock_quantity = ?, low_stock_threshold = ? WHERE id = ?")
-      .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, product.stockQuantity, product.lowStockThreshold, id);
+    const result = db.prepare("UPDATE products SET name = ?, detail = ?, category = ?, price_cents = ?, tag = ?, image_url = ?, alt_text = ?, stock_quantity = ?, low_stock_threshold = ?, description = ?, images_json = ? WHERE id = ?")
+      .run(product.name, product.detail, product.category, product.priceCents, product.tag, product.image, product.alt, product.stockQuantity, product.lowStockThreshold, product.description, JSON.stringify(product.images), id);
     if (result.changes === 0) throw new HttpError(404, "Prodotto non trovato.");
     sendJson(res, 200, { ok: true });
   }
 
   function savePost(req, res, id, body) {
-    requireAdmin(req);
+    requireAdmin(req, "posts");
     const post = postInput(body);
     if (id === null) {
       const result = db.prepare("INSERT INTO posts (title, category, summary, body, image_url, published_at, published, seo_title, seo_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -792,12 +994,43 @@ function createAppServer(options = {}) {
     const pathname = url.pathname;
     const method = req.method;
 
+    if (pathname === "/api/admin/product-images" && method === "POST") {
+      requireAdmin(req, "products");
+      const body = await readJson(req, MAX_PRODUCT_IMAGE_BODY_BYTES);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new HttpError(400, "Dati immagine non validi.");
+      }
+      const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+      const extension = extensions[body.mimeType];
+      if (!extension || typeof body.data !== "string" || body.data.length > MAX_PRODUCT_IMAGE_BODY_BYTES) {
+        throw new HttpError(400, "Formato o dimensione immagine non validi.");
+      }
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body.data) || body.data.length % 4 !== 0) {
+        throw new HttpError(400, "Contenuto immagine non valido.");
+      }
+      const imageData = Buffer.from(body.data, "base64");
+      if (!imageData.length || imageData.length > MAX_PRODUCT_IMAGE_BYTES || imageData.toString("base64") !== body.data) {
+        throw new HttpError(400, "L'immagine deve pesare al massimo 4 MB.");
+      }
+      const isJpeg = extension === "jpg" && imageData.length >= 3 && imageData[0] === 0xff && imageData[1] === 0xd8 && imageData[2] === 0xff;
+      const isPng = extension === "png" && imageData.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const isWebp = extension === "webp" && imageData.length >= 12 && imageData.toString("ascii", 0, 4) === "RIFF" && imageData.toString("ascii", 8, 12) === "WEBP";
+      if (!isJpeg && !isPng && !isWebp) throw new HttpError(400, "Il file non corrisponde a un'immagine JPG, PNG o WebP valida.");
+
+      await fs.promises.mkdir(productImageDir, { recursive: true });
+      const filename = `${crypto.randomBytes(16).toString("hex")}.${extension}`;
+      await fs.promises.writeFile(path.join(productImageDir, filename), imageData, { flag: "wx" });
+      sendJson(res, 201, { url: `/uploads/products/${filename}` });
+      return;
+    }
+
     if (pathname === "/api/public" && method === "GET") {
       const products = db.prepare("SELECT * FROM products ORDER BY id").all().map(publicProduct);
       const posts = db.prepare("SELECT * FROM posts WHERE published = 1 ORDER BY published_at DESC, id DESC").all().map(publicPost);
       const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl FROM community WHERE id = 1").get();
       const settings = publicStoreSettings(db.prepare("SELECT * FROM store_settings WHERE id = 1").get());
-      sendJson(res, 200, { products, posts, community, settings });
+      const siteCopy = publicSiteCopy(db.prepare("SELECT * FROM site_copy WHERE id = 1").get());
+      sendJson(res, 200, { products, posts, community, settings, siteCopy });
       return;
     }
 
@@ -1079,7 +1312,7 @@ function createAppServer(options = {}) {
     }
 
     if (pathname === "/api/admin/analytics" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "overview");
       const now = Date.now();
       for (const [visitorId, visitor] of liveVisitors) {
         if (now - visitor.lastSeen > 30_000) liveVisitors.delete(visitorId);
@@ -1095,25 +1328,44 @@ function createAppServer(options = {}) {
 
     if (pathname === "/api/admin/session" && method === "GET") {
       const session = sessionFor(req);
-      sendJson(res, 200, session ? { authenticated: true, csrfToken: session.csrfToken } : { authenticated: false });
+      const user = session
+        ? db.prepare("SELECT id, username, role, active, is_bootstrap FROM admin_users WHERE id = ?").get(session.userId)
+        : null;
+      sendJson(res, 200, session
+        ? { authenticated: true, csrfToken: session.csrfToken, user: adminUserSummary(user) }
+        : { authenticated: false });
       return;
     }
 
     if (pathname === "/api/admin/login" && method === "POST") {
       const body = await readJson(req);
-      const supplied = typeof body.password === "string" ? body.password : "";
-      const suppliedHash = crypto.scryptSync(supplied, passwordSalt, 64);
-      if (!crypto.timingSafeEqual(passwordHash, suppliedHash)) throw new HttpError(401, "Password non corretta.");
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Credenziali non valide.");
+      const suppliedPassword = typeof body.password === "string" ? body.password : "";
+      let username = "";
+      try {
+        username = adminUsernameInput(body.username);
+      } catch {
+        username = "";
+      }
+      const user = username
+        ? db.prepare("SELECT * FROM admin_users WHERE username = ? COLLATE NOCASE").get(username)
+        : null;
+      const salt = user ? Buffer.from(user.password_salt, "hex") : dummyPasswordSalt;
+      const expectedHash = user ? Buffer.from(user.password_hash, "hex") : dummyPasswordHash;
+      const suppliedHash = crypto.scryptSync(suppliedPassword, salt, 64);
+      if (!user || !user.active || !crypto.timingSafeEqual(expectedHash, suppliedHash)) {
+        throw new HttpError(401, "Nome utente o password non corretti.");
+      }
       const token = crypto.randomBytes(32).toString("base64url");
       const csrfToken = crypto.randomBytes(32).toString("base64url");
-      sessions.set(token, { csrfToken, expiresAt: Date.now() + SESSION_TTL_MS });
+      sessions.set(token, { userId: user.id, username: user.username, role: user.role, csrfToken, expiresAt: Date.now() + SESSION_TTL_MS });
       const cookie = `esports_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}${cookieSecure ? "; Secure" : ""}`;
-      sendJson(res, 200, { authenticated: true, csrfToken }, { "Set-Cookie": cookie });
+      sendJson(res, 200, { authenticated: true, csrfToken, user: adminUserSummary(user) }, { "Set-Cookie": cookie });
       return;
     }
 
     if (pathname === "/api/admin/logout" && method === "POST") {
-      requireAdmin(req);
+      requireAdmin(req, null);
       const cookieHeader = req.headers.cookie || "";
       const cookie = cookieHeader.split(";").map(item => item.trim()).find(item => item.startsWith("esports_session="));
       if (cookie) sessions.delete(decodeURIComponent(cookie.slice("esports_session=".length)));
@@ -1121,19 +1373,77 @@ function createAppServer(options = {}) {
       return;
     }
 
+    if (pathname === "/api/admin/users" && method === "GET") {
+      requireAdmin(req, "users");
+      const users = db.prepare("SELECT id, username, role, active, is_bootstrap FROM admin_users ORDER BY is_bootstrap DESC, username COLLATE NOCASE")
+        .all().map(adminUserSummary);
+      sendJson(res, 200, users);
+      return;
+    }
+    if (pathname === "/api/admin/users" && method === "POST") {
+      requireAdmin(req, "users");
+      const body = await readJson(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Dati account non validi.");
+      const username = adminUsernameInput(body.username);
+      const password = adminPasswordInput(body.password);
+      const role = adminRoleInput(body.role);
+      if (db.prepare("SELECT id FROM admin_users WHERE username = ? COLLATE NOCASE").get(username)) {
+        throw new HttpError(409, "Esiste già un account con questo nome utente.");
+      }
+      const passwordHash = createPasswordHash(password);
+      const result = db.prepare("INSERT INTO admin_users (username, password_salt, password_hash, role, active, created_at) VALUES (?, ?, ?, ?, 1, ?)")
+        .run(username, passwordHash.salt, passwordHash.hash, role, new Date().toISOString());
+      const user = db.prepare("SELECT id, username, role, active, is_bootstrap FROM admin_users WHERE id = ?").get(Number(result.lastInsertRowid));
+      sendJson(res, 201, adminUserSummary(user));
+      return;
+    }
+    const adminUserRoute = pathname.match(/^\/api\/admin\/users\/(\d+)$/);
+    if (adminUserRoute && method === "PUT") {
+      const currentSession = requireAdmin(req, "users");
+      const body = await readJson(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Dati account non validi.");
+      const id = Number(adminUserRoute[1]);
+      const existing = db.prepare("SELECT * FROM admin_users WHERE id = ?").get(id);
+      if (!existing) throw new HttpError(404, "Account non trovato.");
+      if (existing.is_bootstrap) throw new HttpError(409, "L'account principale si gestisce con ESPORTS_ADMIN_PASSWORD.");
+      const role = adminRoleInput(body.role);
+      if (typeof body.active !== "boolean") throw new HttpError(400, "Stato account non valido.");
+      const password = body.password === undefined || body.password === "" ? null : adminPasswordInput(body.password);
+      if (currentSession.userId === id && (role !== "admin" || !body.active)) {
+        throw new HttpError(409, "Non puoi rimuovere i permessi o disattivare il tuo account attivo.");
+      }
+      if (existing.role === "admin" && existing.active && (role !== "admin" || !body.active)) {
+        const activeAdmins = db.prepare("SELECT COUNT(*) AS count FROM admin_users WHERE role = 'admin' AND active = 1").get().count;
+        if (activeAdmins <= 1) throw new HttpError(409, "Deve rimanere almeno un amministratore attivo.");
+      }
+      if (password) {
+        const passwordHash = createPasswordHash(password);
+        db.prepare("UPDATE admin_users SET role = ?, active = ?, password_salt = ?, password_hash = ? WHERE id = ?")
+          .run(role, Number(body.active), passwordHash.salt, passwordHash.hash, id);
+        for (const [token, session] of sessions) {
+          if (session.userId === id && session.csrfToken !== currentSession.csrfToken) sessions.delete(token);
+        }
+      } else {
+        db.prepare("UPDATE admin_users SET role = ?, active = ? WHERE id = ?").run(role, Number(body.active), id);
+      }
+      const updatedUser = db.prepare("SELECT id, username, role, active, is_bootstrap FROM admin_users WHERE id = ?").get(id);
+      sendJson(res, 200, adminUserSummary(updatedUser));
+      return;
+    }
+
     if (pathname === "/api/admin/products" && method === "GET") {
-      getAdminCollection(req, res, "products");
+      getAdminCollection(req, res, "products", "products");
       return;
     }
     if (pathname === "/api/admin/posts" && method === "GET") {
-      getAdminCollection(req, res, "posts");
+      getAdminCollection(req, res, "posts", "posts");
       return;
     }
 
     const collectionRoute = pathname.match(/^\/api\/admin\/(products|posts)(?:\/(\d+))?$/);
     if (collectionRoute && ["POST", "PUT", "DELETE"].includes(method)) {
-      requireAdmin(req);
       const collection = collectionRoute[1];
+      requireAdmin(req, collection);
       const id = collectionRoute[2] ? Number(collectionRoute[2]) : null;
       if (method === "POST" && id !== null) throw new HttpError(405, "Metodo non consentito.");
       if (method !== "POST" && id === null) throw new HttpError(405, "Metodo non consentito.");
@@ -1151,13 +1461,13 @@ function createAppServer(options = {}) {
     }
 
     if (pathname === "/api/admin/community" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "community");
       const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl FROM community WHERE id = 1").get();
       sendJson(res, 200, community);
       return;
     }
     if (pathname === "/api/admin/community" && method === "PUT") {
-      requireAdmin(req);
+      requireAdmin(req, "community");
       const body = await readJson(req);
       const kicker = requireText(body.kicker, "Sottotitolo", 120);
       const headline = requireText(body.headline, "Titolo community", 180);
@@ -1179,7 +1489,7 @@ function createAppServer(options = {}) {
     }
 
     if (pathname === "/api/admin/monitoring" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "monitoring");
       const state = db.prepare("SELECT columns_json AS columns, rows_json AS rows, updated_at AS updatedAt FROM monitoring WHERE id = 1").get();
       sendJson(res, 200, {
         columns: JSON.parse(state.columns),
@@ -1189,7 +1499,7 @@ function createAppServer(options = {}) {
       return;
     }
     if (pathname === "/api/admin/monitoring" && method === "PUT") {
-      requireAdmin(req);
+      requireAdmin(req, "monitoring");
       const state = monitoringInput(await readJson(req));
       const updatedAt = new Date().toISOString();
       db.prepare("UPDATE monitoring SET columns_json = ?, rows_json = ?, updated_at = ? WHERE id = 1")
@@ -1199,27 +1509,41 @@ function createAppServer(options = {}) {
     }
 
     if (pathname === "/api/admin/settings" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "settings");
       sendJson(res, 200, publicStoreSettings(db.prepare("SELECT * FROM store_settings WHERE id = 1").get()));
       return;
     }
     if (pathname === "/api/admin/settings" && method === "PUT") {
-      requireAdmin(req);
+      requireAdmin(req, "settings");
       const settings = settingsInput(await readJson(req));
       db.prepare("UPDATE store_settings SET shipping_fee_cents = ?, free_shipping_threshold_cents = ?, promo_banner_enabled = ?, promo_banner_text = ?, contact_email = ?, contact_phone = ?, seo_title = ?, seo_description = ? WHERE id = 1")
         .run(settings.shippingFeeCents, settings.freeShippingThresholdCents, Number(settings.promoBannerEnabled), settings.promoBannerText, settings.contactEmail, settings.contactPhone, settings.seoTitle, settings.seoDescription);
       sendJson(res, 200, { ok: true });
       return;
     }
+    if (pathname === "/api/admin/site-copy" && method === "GET") {
+      requireAdmin(req, "site-copy");
+      sendJson(res, 200, publicSiteCopy(db.prepare("SELECT * FROM site_copy WHERE id = 1").get()));
+      return;
+    }
+    if (pathname === "/api/admin/site-copy" && method === "PUT") {
+      requireAdmin(req, "site-copy");
+      const siteCopy = siteCopyInput(await readJson(req));
+      const columns = siteCopyFields.map(([, column]) => column);
+      db.prepare(`UPDATE site_copy SET ${columns.map(column => `${column} = ?`).join(", ")} WHERE id = 1`)
+        .run(...siteCopyFields.map(([key]) => siteCopy[key]));
+      sendJson(res, 200, { ok: true });
+      return;
+    }
 
     if (pathname === "/api/admin/coupons" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "coupons");
       const coupons = db.prepare("SELECT * FROM coupons ORDER BY id DESC").all().map(adminCoupon);
       sendJson(res, 200, coupons);
       return;
     }
     if (pathname === "/api/admin/coupons" && method === "POST") {
-      requireAdmin(req);
+      requireAdmin(req, "coupons");
       const coupon = couponInput(await readJson(req));
       if (db.prepare("SELECT id FROM coupons WHERE code = ?").get(coupon.code)) throw new HttpError(409, "Esiste già un codice con questo nome.");
       const result = db.prepare("INSERT INTO coupons (code, discount_type, discount_value, minimum_subtotal_cents, usage_limit, expires_at, active) VALUES (?, ?, ?, ?, ?, ?, ?)")
@@ -1229,7 +1553,7 @@ function createAppServer(options = {}) {
     }
     const couponRoute = pathname.match(/^\/api\/admin\/coupons\/(\d+)$/);
     if (couponRoute && ["PUT", "DELETE"].includes(method)) {
-      requireAdmin(req);
+      requireAdmin(req, "coupons");
       const id = Number(couponRoute[1]);
       const existing = db.prepare("SELECT * FROM coupons WHERE id = ?").get(id);
       if (!existing) throw new HttpError(404, "Codice sconto non trovato.");
@@ -1253,7 +1577,7 @@ function createAppServer(options = {}) {
     }
 
     if (pathname === "/api/admin/sales" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "sales");
       const allowedDays = [7, 30, 90, 365];
       const days = Number(url.searchParams.get("days") || 30);
       if (!allowedDays.includes(days)) throw new HttpError(400, "Intervallo statistiche non valido.");
@@ -1298,7 +1622,7 @@ function createAppServer(options = {}) {
     }
 
     if (pathname === "/api/admin/orders" && method === "GET") {
-      requireAdmin(req);
+      requireAdmin(req, "orders");
       const orders = db.prepare("SELECT * FROM orders ORDER BY id DESC").all().map(order => ({
         id: order.id,
         orderNumber: order.order_number,
@@ -1321,7 +1645,7 @@ function createAppServer(options = {}) {
     }
     const orderRoute = pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
     if (orderRoute && method === "PATCH") {
-      requireAdmin(req);
+      requireAdmin(req, "orders");
       const body = await readJson(req);
       const allowedStatuses = ["In attesa", "Pagato", "In preparazione", "Spedito", "Annullato"];
       if (!allowedStatuses.includes(body.status)) throw new HttpError(400, "Stato ordine non valido.");
@@ -1407,6 +1731,144 @@ function createAppServer(options = {}) {
 </html>`;
   }
 
+  function renderProductPage(req, row) {
+    const product = publicProduct(row);
+    const siteUrl = (process.env.SITE_URL || `http://${req.headers.host || "127.0.0.1:8000"}`).replace(/\/$/, "");
+    const productUrl = `${siteUrl}${product.url}`;
+    const availability = product.stockQuantity === 0 ? "https://schema.org/OutOfStock" : "https://schema.org/InStock";
+    const structuredData = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: product.name,
+      description: product.description,
+      image: product.images,
+      category: product.category,
+      offers: {
+        "@type": "Offer",
+        url: productUrl,
+        priceCurrency: "EUR",
+        price: product.price.toFixed(2),
+        availability
+      }
+    }).replace(/</g, "\\u003c");
+    const thumbnails = product.images.map((image, index) => `
+      <button class="thumbnail${index === 0 ? " is-active" : ""}" type="button" data-gallery-image data-src="${escapeHtml(image)}" data-alt="${escapeHtml(`${product.alt} — immagine ${index + 1}`)}" aria-label="Mostra immagine ${index + 1} di ${product.name}" aria-pressed="${index === 0}">
+        <img src="${escapeHtml(image)}" alt="" loading="lazy">
+      </button>`).join("");
+    const stockText = product.stockQuantity === 0
+      ? "Al momento non disponibile"
+      : Number.isInteger(product.stockQuantity)
+        ? `Disponibili: ${product.stockQuantity}`
+        : "Disponibile";
+    return `<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(product.name)} | ESPORTS SRLS</title>
+  <meta name="description" content="${escapeHtml(product.description.slice(0, 160))}">
+  <link rel="canonical" href="${escapeHtml(productUrl)}">
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="${escapeHtml(product.name)}">
+  <meta property="og:description" content="${escapeHtml(product.description.slice(0, 160))}">
+  <meta property="og:image" content="${escapeHtml(product.image)}">
+  <meta property="og:url" content="${escapeHtml(productUrl)}">
+  <script type="application/ld+json">${structuredData}</script>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #080b10; color: #f2f4f1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    a { color: inherit; }
+    .page { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 64px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 24px; border-bottom: 1px solid #252b33; }
+    .brand { font-weight: 900; letter-spacing: .08em; text-decoration: none; }
+    .back { color: #c2c7cc; font-size: 13px; text-decoration: none; }
+    .back:hover, .brand:hover { color: #ed1c24; }
+    .product { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: clamp(32px, 7vw, 88px); align-items: start; padding-top: 48px; }
+    .gallery-main { width: 100%; aspect-ratio: 1 / 1; background: #141920; object-fit: cover; }
+    .thumbnails { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px; padding-top: 12px; }
+    .thumbnail { padding: 0; border: 1px solid #303741; background: #141920; cursor: pointer; }
+    .thumbnail.is-active, .thumbnail:focus-visible { border-color: #ed1c24; outline: 1px solid #ed1c24; }
+    .thumbnail img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+    .product-info { position: sticky; top: 24px; }
+    .eyebrow { color: #ed1c24; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 12px 0; font-size: clamp(32px, 5vw, 54px); line-height: 1.08; }
+    .detail { color: #a7adb5; font-size: 14px; }
+    .price { margin: 26px 0 8px; font-size: 28px; font-weight: 750; }
+    .stock { color: #b6bdc5; font-size: 13px; }
+    .description { margin-top: 30px; color: #d4d7da; line-height: 1.8; white-space: pre-line; }
+    .add { width: 100%; margin-top: 28px; padding: 17px 20px; border: 0; background: #ed1c24; color: #fff; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+    .add:hover:not(:disabled) { background: #c9141b; }
+    .add:disabled { background: #474c53; cursor: not-allowed; }
+    .status { min-height: 24px; color: #d4d7da; font-size: 13px; }
+    @media (max-width: 760px) {
+      .page { width: min(100% - 28px, 560px); padding-top: 18px; }
+      .product { grid-template-columns: 1fr; gap: 28px; padding-top: 28px; }
+      .product-info { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="/">ESPORTS SRLS</a>
+      <a class="back" href="/#collezione">← Torna ai prodotti</a>
+    </header>
+    <article class="product">
+      <section aria-label="Galleria immagini prodotto">
+        <img class="gallery-main" id="gallery-main" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}">
+        ${product.images.length > 1 ? `<div class="thumbnails" aria-label="Seleziona un'immagine">${thumbnails}</div>` : ""}
+      </section>
+      <section class="product-info">
+        <p class="eyebrow">${escapeHtml(product.category)}${product.tag ? ` · ${escapeHtml(product.tag)}` : ""}</p>
+        <h1>${escapeHtml(product.name)}</h1>
+        <p class="detail">${escapeHtml(product.detail)}</p>
+        <p class="price">${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(product.price)}</p>
+        <p class="stock">${escapeHtml(stockText)}</p>
+        <div class="description">${escapeHtml(product.description)}</div>
+        <button class="add" id="add-to-cart" type="button" data-product-id="${product.id}" data-stock="${product.stockQuantity ?? ""}" ${product.stockQuantity === 0 ? "disabled" : ""}>${product.stockQuantity === 0 ? "Non disponibile" : "Aggiungi al carrello"}</button>
+        <p class="status" id="cart-status" role="status" aria-live="polite"></p>
+      </section>
+    </article>
+  </main>
+  <script>
+    document.querySelectorAll("[data-gallery-image]").forEach(button => {
+      button.addEventListener("click", () => {
+        const mainImage = document.getElementById("gallery-main");
+        mainImage.src = button.dataset.src;
+        mainImage.alt = button.dataset.alt;
+        document.querySelectorAll("[data-gallery-image]").forEach(item => {
+          const active = item === button;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-pressed", String(active));
+        });
+      });
+    });
+    document.getElementById("add-to-cart").addEventListener("click", event => {
+      const button = event.currentTarget;
+      const status = document.getElementById("cart-status");
+      try {
+        const saved = JSON.parse(localStorage.getItem("nexus-cart") || "{}");
+        if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("Carrello non valido.");
+        const id = button.dataset.productId;
+        const quantity = Number(saved[id]) || 0;
+        const stock = button.dataset.stock === "" ? 99 : Math.min(99, Number(button.dataset.stock));
+        if (quantity >= stock) {
+          status.textContent = "Hai già aggiunto al carrello tutte le unità disponibili.";
+          return;
+        }
+        saved[id] = quantity + 1;
+        localStorage.setItem("nexus-cart", JSON.stringify(saved));
+        status.textContent = "Prodotto aggiunto al carrello. Il carrello si aggiornerà tornando al negozio.";
+      } catch {
+        status.textContent = "Non è stato possibile aggiornare il carrello. Riprova dal negozio.";
+      }
+    });
+  </script>
+</body>
+</html>`;
+  }
+
   const server = http.createServer(async (req, res) => {
     setSecurityHeaders(res);
     try {
@@ -1416,6 +1878,21 @@ function createAppServer(options = {}) {
         return;
       }
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "Metodo non consentito.");
+      const productRoute = url.pathname.match(/^\/prodotti\/(\d+)(?:\/([^/]+))?$/);
+      if (productRoute) {
+        const product = db.prepare("SELECT * FROM products WHERE id = ?").get(Number(productRoute[1]));
+        if (!product) throw new HttpError(404, "Prodotto non trovato.");
+        const productUrl = publicProduct(product).url;
+        if (url.pathname !== productUrl) {
+          res.writeHead(301, { Location: productUrl, "Cache-Control": "no-cache" });
+          res.end();
+          return;
+        }
+        const html = renderProductPage(req, product);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+        res.end(req.method === "HEAD" ? undefined : html);
+        return;
+      }
       const articleRoute = url.pathname.match(/^\/blog\/(\d+)(?:\/([^/]+))?$/);
       if (articleRoute) {
         const post = db.prepare("SELECT * FROM posts WHERE id = ? AND published = 1").get(Number(articleRoute[1]));
@@ -1429,6 +1906,25 @@ function createAppServer(options = {}) {
         const article = renderArticlePage(req, post);
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
         res.end(req.method === "HEAD" ? undefined : article);
+        return;
+      }
+      const uploadedImageRoute = url.pathname.match(/^\/uploads\/products\/([a-f0-9]{32}\.(?:jpg|png|webp))$/);
+      if (uploadedImageRoute) {
+        const extension = path.extname(uploadedImageRoute[1]);
+        const contentType = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" }[extension];
+        let image;
+        try {
+          image = await fs.promises.readFile(path.join(productImageDir, uploadedImageRoute[1]));
+        } catch (error) {
+          if (error.code === "ENOENT") throw new HttpError(404, "Immagine non trovata.");
+          throw error;
+        }
+        res.writeHead(200, {
+          "Content-Type": contentType,
+          "Content-Length": image.length,
+          "Cache-Control": "public, max-age=31536000, immutable"
+        });
+        res.end(req.method === "HEAD" ? undefined : image);
         return;
       }
       const fileEntry = allowedFiles.get(url.pathname);

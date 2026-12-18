@@ -94,7 +94,7 @@
     }
     .hero-copy { position: relative; z-index: 1; max-width: 630px; margin: 0 0 0 10%; padding: 70px 24px 70px 0; color: white; }
     .eyebrow { margin: 0 0 22px; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; }
-    .hero h1 { max-width: 570px; margin: 0; font-family: var(--sans); font-size: clamp(48px, 7vw, 88px); font-weight: 800; line-height: .98; letter-spacing: -.065em; text-transform: uppercase; }
+    .hero h1 { max-width: 570px; margin: 0; font-family: var(--sans); font-size: clamp(48px, 7vw, 88px); font-weight: 800; line-height: .98; letter-spacing: -.065em; text-transform: uppercase; white-space: pre-line; }
     .hero-description { max-width: 360px; margin: 24px 0 31px; font-size: 14px; line-height: 1.8; color: rgba(255,255,255,.86); }
     .button {
       min-height: 46px;
@@ -156,8 +156,9 @@
     .product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 18px; }
     .product-card { min-width: 0; }
     .product-image-wrap { position: relative; overflow: hidden; background: #171d24; }
+    .product-image-link { display: block; overflow: hidden; }
     .product-image { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; transition: transform .5s; }
-    .product-card:hover .product-image { transform: scale(1.035); }
+    .product-image-link:hover .product-image { transform: scale(1.035); }
     .product-tag { position: absolute; top: 13px; left: 13px; padding: 7px 9px; background: var(--paper); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
     .add-button {
       position: absolute;
@@ -177,10 +178,14 @@
     .add-button:hover { transform: rotate(90deg); background: var(--accent); color: #0c0f13; }
     .product-info { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; }
     .product-info h3 { margin: 0 0 6px; font-family: var(--sans); font-size: 14px; font-weight: 700; }
+    .product-title-link { color: inherit; text-decoration: none; }
+    .product-title-link:hover { color: var(--accent); }
     .product-info p { margin: 0; color: var(--muted); font-size: 10px; letter-spacing: .04em; }
     .product-stock { margin-top: 7px !important; color: var(--accent) !important; }
     .add-button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
     .read-article { display: inline-block; margin-top: 13px; color: var(--accent); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    .view-product { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-decoration: none; text-transform: uppercase; }
+    .view-product:hover { color: var(--accent); }
     .quantity button:disabled { opacity: .35; cursor: not-allowed; }
     .product-price { flex: 0 0 auto; padding-top: 2px; font-size: 12px; }
     .empty-results { grid-column: 1 / -1; padding: 50px 0; color: var(--muted); text-align: center; }
@@ -234,34 +239,41 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: min(440px, 100%);
+      width: min(500px, 100%);
       display: flex;
       flex-direction: column;
-      padding: 25px;
+      padding: 26px;
       background: var(--paper);
       transform: translateX(100%);
       transition: transform .3s ease;
     }
     .cart-panel.is-open { transform: translateX(0); }
-    .cart-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-    .cart-header h2 { margin: 0; font-family: var(--sans); font-size: 22px; font-weight: 700; text-transform: uppercase; }
+    .cart-header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+    .cart-heading h2 { margin: 0; font-family: var(--sans); font-size: 22px; font-weight: 700; text-transform: uppercase; }
+    .cart-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
     .icon-button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: transparent; font-size: 20px; cursor: pointer; }
-    .cart-items { flex: 1; overflow-y: auto; }
-    .cart-empty { padding: 38px 0; color: var(--muted); font-size: 13px; }
-    .cart-item { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
-    .cart-item img { width: 76px; height: 92px; object-fit: cover; }
-    .cart-item h3 { margin: 2px 0 7px; font-family: var(--sans); font-size: 14px; font-weight: 700; }
-    .cart-item p { margin: 0; color: var(--muted); font-size: 11px; }
-    .quantity { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
-    .quantity button, .remove-item { padding: 2px; border: 0; background: transparent; cursor: pointer; }
-    .quantity button { font-size: 16px; }
-    .quantity span { font-size: 11px; }
-    .remove-item { align-self: start; color: var(--muted); font-size: 10px; text-decoration: underline; }
-    .cart-bottom { padding-top: 19px; border-top: 1px solid var(--line); }
-    .subtotal { display: flex; justify-content: space-between; margin-bottom: 8px; font-family: var(--serif); font-size: 19px; }
-    .cart-shipping { display: flex; justify-content: space-between; margin: 4px 0 8px; color: var(--muted); font-size: 11px; }
-    .shipping-note { margin: 0 0 17px; color: var(--muted); font-size: 10px; }
-    .checkout-button { width: 100%; }
+    .cart-items { flex: 1; min-height: 0; overflow-y: auto; }
+    .cart-empty { margin: 24px 0; padding: 25px 20px; border: 1px dashed var(--line); color: var(--muted); font-size: 13px; line-height: 1.6; text-align: center; }
+    .cart-empty strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 15px; }
+    .cart-item { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+    .cart-item img { width: 88px; height: 104px; object-fit: cover; background: #11161b; }
+    .cart-item-content { min-width: 0; }
+    .cart-item-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .cart-item h3 { margin: 2px 0 6px; font-family: var(--sans); font-size: 14px; font-weight: 700; line-height: 1.4; }
+    .cart-item-unit { margin: 0; color: var(--muted); font-size: 11px; }
+    .cart-item-price { flex: 0 0 auto; font-size: 14px; font-weight: 700; white-space: nowrap; }
+    .cart-item-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 15px; }
+    .quantity { display: inline-flex; align-items: center; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 999px; }
+    .quantity button, .remove-item { border: 0; background: transparent; cursor: pointer; }
+    .quantity button { display: grid; width: 32px; height: 30px; place-items: center; color: var(--ink); font-size: 17px; }
+    .quantity button:disabled { color: var(--muted); cursor: not-allowed; opacity: .5; }
+    .quantity span { min-width: 28px; font-size: 12px; text-align: center; }
+    .remove-item { padding: 6px 0; color: var(--muted); font-size: 11px; text-decoration: underline; }
+    .cart-bottom { padding-top: 18px; border-top: 1px solid var(--line); }
+    .subtotal { display: flex; justify-content: space-between; margin-bottom: 10px; font-family: var(--sans); font-size: 15px; font-weight: 700; }
+    .cart-shipping { display: flex; justify-content: space-between; margin: 4px 0 10px; color: var(--muted); font-size: 12px; }
+    .shipping-note { margin: 0 0 15px; padding: 10px 12px; border: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .checkout-button { width: 100%; min-height: 48px; }
     .checkout-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; }
     .toast { position: fixed; z-index: 12; right: 22px; bottom: 22px; padding: 13px 18px; background: var(--accent); color: #ffffff; font-size: 12px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
     .toast.is-visible { opacity: 1; transform: translateY(0); }
@@ -335,6 +347,12 @@
       .order-form { padding: 18px; }
       .order-fields { grid-template-columns: 1fr; }
       .order-fields .field-full { grid-column: auto; }
+      .cart-panel { padding: 20px 18px; }
+      .cart-item { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; }
+      .cart-item img { width: 76px; height: 92px; }
+      .cart-item-heading { gap: 8px; }
+      .cart-item h3 { font-size: 13px; }
+      .cart-item-price { font-size: 13px; }
       footer { flex-direction: column; padding: 28px 20px; }
       .footer-links { gap: 16px; }
     }
@@ -360,26 +378,26 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-image" role="img" aria-label="Foto di cuffie, tastiera e mouse wireless"></div>
       <div class="hero-copy">
-        <p class="eyebrow">Il tuo game. Il tuo setup.</p>
+        <p class="eyebrow" id="hero-kicker">Il tuo game. Il tuo setup.</p>
         <h1 id="hero-title">Gioca.<br>Conquista.</h1>
-        <p class="hero-description">Periferiche, apparel e accessori e-sports scelti per chi entra in partita per fare la differenza.</p>
-        <a class="button button-light" href="#collezione">Scopri il gear</a>
+        <p class="hero-description" id="hero-description">Periferiche, apparel e accessori e-sports scelti per chi entra in partita per fare la differenza.</p>
+        <a class="button button-light" id="hero-cta" href="#collezione">Scopri il gear</a>
       </div>
     </section>
 
     <section class="perks" aria-label="I vantaggi di ESPORTS SRLS">
       <div class="perk"><span>✳</span><span id="free-shipping-perk">Spedizione gratuita sopra 99€</span></div>
-      <div class="perk"><span>✳</span>Gear per ogni playstyle</div>
-      <div class="perk"><span>✳</span>Reso semplice entro 30 giorni</div>
+      <div class="perk"><span>✳</span><span id="setup-perk">Gear per ogni playstyle</span></div>
+      <div class="perk"><span>✳</span><span id="returns-perk">Reso semplice entro 30 giorni</span></div>
     </section>
 
     <section class="collection" id="collezione" aria-labelledby="collection-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">ESPORTS SRLS gear shop</p>
+          <p class="eyebrow" id="shop-kicker">ESPORTS SRLS gear shop</p>
           <h2 id="collection-title">Setup da pro.</h2>
         </div>
-        <p>Mouse, tastiere, audio e apparel: trova il gear giusto per il tuo prossimo livello.</p>
+        <p id="shop-description">Mouse, tastiere, audio e apparel: trova il gear giusto per il tuo prossimo livello.</p>
       </div>
       <div class="shop-tools">
         <div class="filters" role="group" aria-label="Filtra i prodotti">
@@ -404,17 +422,17 @@
         <p class="eyebrow">Più di una semplice community</p>
         <h2 id="editorial-title">Il prossimo livello si gioca insieme.</h2>
         <p>Dalla collaborazione tra ESPORTS SRLS e NOXUS ESPORTS nasce uno spazio dedicato alla community Noxus: un luogo per condividere la passione per gli e-sports, incontrarsi e crescere insieme, dentro e fuori dal match.</p>
-        <a class="button" href="https://discord.gg/Nt8kT285P3" target="_blank" rel="noopener noreferrer">Unisciti su Discord</a>
+        <a class="button" id="community-cta" href="https://discord.gg/Nt8kT285P3" target="_blank" rel="noopener noreferrer">Unisciti su Discord</a>
       </div>
     </section>
 
     <section class="blog" id="blog" aria-labelledby="blog-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">ESPORTS SRLS / INSIGHTS</p>
+          <p class="eyebrow" id="blog-kicker">ESPORTS SRLS / INSIGHTS</p>
           <h2 id="blog-title">Dentro il game.</h2>
         </div>
-        <p>Guide, setup e storie dalla scena e-sports: idee pratiche per giocare al tuo meglio.</p>
+        <p id="blog-description">Guide, setup e storie dalla scena e-sports: idee pratiche per giocare al tuo meglio.</p>
       </div>
       <div class="blog-grid">
         <article class="blog-card">
@@ -457,13 +475,13 @@
     </section>
 
     <section class="newsletter" aria-labelledby="newsletter-title">
-      <p class="eyebrow">Drop, novità e community</p>
+      <p class="eyebrow" id="newsletter-kicker">Drop, novità e community</p>
       <h2 id="newsletter-title">Entra nel team.</h2>
-      <p>Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS SRLS.</p>
+      <p id="newsletter-description">Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS SRLS.</p>
       <form class="newsletter-form" id="newsletter-form">
-        <label class="sr-only" hidden for="newsletter-email">La tua email</label>
+        <label class="sr-only" id="newsletter-email-label" hidden for="newsletter-email">La tua email</label>
         <input id="newsletter-email" type="email" placeholder="La tua email" required>
-        <button type="submit">Iscriviti ↗</button>
+        <button id="newsletter-button" type="submit">Iscriviti ↗</button>
       </form>
       <div class="newsletter-message" id="newsletter-message" aria-live="polite"></div>
     </section>
@@ -472,7 +490,7 @@
   <footer>
     <div>
       <a class="footer-brand" href="#">ESPORTS SRLS</a>
-      <p class="footer-note">Gear up. Play your game.</p>
+      <p class="footer-note" id="footer-note">Gear up. Play your game.</p>
     </div>
     <nav class="footer-links" aria-label="Informazioni">
       <a href="#storia">Chi siamo</a>
@@ -487,7 +505,10 @@
   <div class="overlay" id="overlay"></div>
   <aside class="cart-panel" id="cart-panel" aria-label="Carrello" aria-modal="true" role="dialog" aria-hidden="true">
     <div class="cart-header">
-      <h2>Il tuo carrello</h2>
+      <div class="cart-heading">
+        <h2>Il tuo carrello</h2>
+        <p id="cart-item-count" aria-live="polite">0 articoli</p>
+      </div>
       <button class="icon-button" id="close-cart" type="button" aria-label="Chiudi il carrello">×</button>
     </div>
     <div class="cart-items" id="cart-items"></div>
@@ -553,6 +574,7 @@
     const overlay = document.getElementById("overlay");
     const cartItemsElement = document.getElementById("cart-items");
     const cartCount = document.getElementById("cart-count");
+    const cartItemCount = document.getElementById("cart-item-count");
     const cartSubtotal = document.getElementById("cart-subtotal");
     const toast = document.getElementById("toast");
     const blogGrid = document.querySelector(".blog-grid");
@@ -560,6 +582,7 @@
     let activeCategory = "Tutti";
     let cart = {};
     let storeSettings = { shippingFee: 0, freeShippingThreshold: 99, promoBannerEnabled: true, promoBannerText: "Spedizione gratuita da 99€ · Gear pronto per il prossimo match", contactEmail: "", contactPhone: "" };
+    let siteCopy = { newsletterSuccess: "GG! Iscrizione simulata in questa demo." };
     let toastTimer;
 
     try {
@@ -611,6 +634,35 @@
       discordLink.href = community.discordUrl;
     }
 
+    function renderSiteCopy(copy) {
+      siteCopy = copy;
+      const textById = {
+        "hero-kicker": copy.heroKicker,
+        "hero-title": copy.heroTitle,
+        "hero-description": copy.heroDescription,
+        "hero-cta": copy.heroCta,
+        "setup-perk": copy.setupPerk,
+        "returns-perk": copy.returnsPerk,
+        "shop-kicker": copy.shopKicker,
+        "collection-title": copy.shopTitle,
+        "shop-description": copy.shopDescription,
+        "community-cta": copy.communityCta,
+        "blog-kicker": copy.blogKicker,
+        "blog-title": copy.blogTitle,
+        "blog-description": copy.blogDescription,
+        "newsletter-kicker": copy.newsletterKicker,
+        "newsletter-title": copy.newsletterTitle,
+        "newsletter-description": copy.newsletterDescription,
+        "newsletter-email-label": copy.newsletterEmailPlaceholder,
+        "newsletter-button": copy.newsletterButton,
+        "footer-note": copy.footerNote
+      };
+      for (const [id, text] of Object.entries(textById)) {
+        document.getElementById(id).textContent = text;
+      }
+      document.getElementById("newsletter-email").placeholder = copy.newsletterEmailPlaceholder;
+    }
+
     function renderStoreSettings(settings) {
       storeSettings = settings;
       const announcement = document.getElementById("announcement");
@@ -642,18 +694,24 @@
         return matchesCategory && matchesSearch;
       });
 
-      productGrid.innerHTML = visible.length ? visible.map(product => `
-        <article class="product-card">
-          <div class="product-image-wrap">
-            <img class="product-image" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}" loading="lazy">
-            ${product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ""}
-            <button class="add-button" type="button" data-add="${product.id}" aria-label="Aggiungi ${escapeHtml(product.name)} al carrello" ${product.stockQuantity === 0 ? "disabled" : ""}>${product.stockQuantity === 0 ? "×" : "+"}</button>
-          </div>
-          <div class="product-info">
-            <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.detail)}</p>${Number.isInteger(product.stockQuantity) ? `<p class="product-stock">${product.stockQuantity === 0 ? "Esaurito" : product.stockQuantity <= (product.lowStockThreshold ?? 5) ? `Solo ${product.stockQuantity} disponibili` : "Disponibile"}</p>` : ""}</div>
-            <span class="product-price">${euro.format(product.price)}</span>
-          </div>
-        </article>`).join("") : '<p class="empty-results">Nessun prodotto trovato. Prova un\'altra ricerca.</p>';
+      productGrid.innerHTML = visible.length ? visible.map(product => {
+        const productUrl = product.url || "#collezione";
+        return `
+          <article class="product-card">
+            <div class="product-image-wrap">
+              <a class="product-image-link" href="${escapeHtml(productUrl)}" aria-label="Scopri ${escapeHtml(product.name)}">
+                <img class="product-image" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}" loading="lazy">
+              </a>
+              ${product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ""}
+              <button class="add-button" type="button" data-add="${product.id}" aria-label="Aggiungi ${escapeHtml(product.name)} al carrello" ${product.stockQuantity === 0 ? "disabled" : ""}>${product.stockQuantity === 0 ? "×" : "+"}</button>
+            </div>
+            <div class="product-info">
+              <div><h3><a class="product-title-link" href="${escapeHtml(productUrl)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(product.detail)}</p>${Number.isInteger(product.stockQuantity) ? `<p class="product-stock">${product.stockQuantity === 0 ? "Esaurito" : product.stockQuantity <= (product.lowStockThreshold ?? 5) ? `Solo ${product.stockQuantity} disponibili` : "Disponibile"}</p>` : ""}</div>
+              <span class="product-price">${euro.format(product.price)}</span>
+            </div>
+            <a class="view-product" href="${escapeHtml(productUrl)}">Scopri il prodotto ↗</a>
+          </article>`;
+      }).join("") : '<p class="empty-results">Nessun prodotto trovato. Prova un\'altra ricerca.</p>';
     }
 
     function saveCart() {
@@ -671,6 +729,7 @@
       const shippingCents = thresholdCents > 0 && subtotalCents >= thresholdCents ? 0 : Math.round(storeSettings.shippingFee * 100);
 
       cartCount.textContent = count;
+      cartItemCount.textContent = `${count} ${count === 1 ? "articolo" : "articoli"}`;
       cartSubtotal.textContent = euro.format(subtotal);
       document.getElementById("cart-shipping").textContent = shippingCents > 0 ? euro.format(shippingCents / 100) : "Gratuita";
       const shippingNote = document.querySelector(".shipping-note");
@@ -682,16 +741,21 @@
       cartItemsElement.innerHTML = entries.length ? entries.map(({ product, quantity }) => `
         <article class="cart-item">
           <img src="${escapeHtml(product.image)}" alt="">
-          <div>
-            <h3>${escapeHtml(product.name)}</h3>
-            <p>${euro.format(product.price)}</p>
-            <div class="quantity" aria-label="Quantità">
-              <button type="button" data-quantity="${product.id}" data-change="-1" aria-label="Riduci quantità di ${escapeHtml(product.name)}">−</button>
-              <span>${quantity}</span>
-              <button type="button" data-quantity="${product.id}" data-change="1" aria-label="Aumenta quantità di ${escapeHtml(product.name)}" ${Number.isInteger(product.stockQuantity) && quantity >= product.stockQuantity ? "disabled" : ""}>+</button>
+          <div class="cart-item-content">
+            <div class="cart-item-heading">
+              <h3>${escapeHtml(product.name)}</h3>
+              <span class="cart-item-price">${euro.format(product.price * quantity)}</span>
+            </div>
+            <p class="cart-item-unit">${euro.format(product.price)} cad.</p>
+            <div class="cart-item-footer">
+              <div class="quantity" aria-label="Quantità di ${escapeHtml(product.name)}">
+                <button type="button" data-quantity="${product.id}" data-change="-1" aria-label="Riduci quantità di ${escapeHtml(product.name)}">−</button>
+                <span>${quantity}</span>
+                <button type="button" data-quantity="${product.id}" data-change="1" aria-label="Aumenta quantità di ${escapeHtml(product.name)}" ${Number.isInteger(product.stockQuantity) && quantity >= product.stockQuantity ? "disabled" : ""}>+</button>
+              </div>
+              <button class="remove-item" type="button" data-remove="${product.id}" aria-label="Rimuovi ${escapeHtml(product.name)}">Rimuovi</button>
             </div>
           </div>
-          <button class="remove-item" type="button" data-remove="${product.id}" aria-label="Rimuovi ${escapeHtml(product.name)}">Rimuovi</button>
         </article>`).join("") : '<p class="cart-empty">Il tuo carrello è ancora vuoto. C\'è un pezzo che ti aspetta.</p>';
       document.getElementById("checkout-button").disabled = count === 0;
       document.getElementById("checkout-button").style.opacity = count === 0 ? ".45" : "1";
@@ -813,7 +877,7 @@
     });
     document.getElementById("newsletter-form").addEventListener("submit", event => {
       event.preventDefault();
-      document.getElementById("newsletter-message").textContent = "GG! Iscrizione simulata in questa demo.";
+      document.getElementById("newsletter-message").textContent = siteCopy.newsletterSuccess;
       event.target.reset();
     });
 
@@ -825,6 +889,7 @@
         if (!response.ok) throw new Error(data.error || `Errore ${response.status}`);
         products = data.products;
         if (data.settings) renderStoreSettings(data.settings);
+        if (data.siteCopy) renderSiteCopy(data.siteCopy);
         renderFilters();
         renderProducts();
         renderCart();

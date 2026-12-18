@@ -44,6 +44,16 @@
     input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(215, 44, 13, .12); }
     textarea { min-height: 110px; resize: vertical; }
     .field { margin-bottom: 17px; }
+    .gallery-preview-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; font-size: 12px; }
+    .gallery-preview-heading span { color: var(--muted); font-weight: 500; }
+    .product-image-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin-bottom: 9px; }
+    .product-image-card { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-light); }
+    .product-image-card img { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; background: #e8eaec; object-fit: cover; }
+    .product-image-card p { margin: 7px 0; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .product-image-card .cover-label { color: var(--accent); font-weight: 700; }
+    .product-image-actions { display: flex; gap: 4px; }
+    .product-image-actions .small-button { flex: 1; min-width: 0; padding: 0 5px; }
+    .product-image-empty { grid-column: 1 / -1; padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; text-align: center; }
     .button {
       min-height: 42px;
       padding: 0 16px;
@@ -154,14 +164,18 @@
     <form class="login-card" id="login-form">
       <p class="brand">ESPORTS SRLS / ADMIN</p>
       <h1>Accedi al pannello</h1>
-      <p class="muted">Gestisci notizie, catalogo, community e ordini.</p>
+      <p class="muted">Accedi con il tuo account personale.</p>
       <div class="field">
-        <label for="admin-password">Password amministratore</label>
+        <label for="admin-username">Nome utente</label>
+        <input id="admin-username" type="text" autocomplete="username" maxlength="32" required>
+      </div>
+      <div class="field">
+        <label for="admin-password">Password</label>
         <input id="admin-password" type="password" autocomplete="current-password" required>
       </div>
       <button class="button full" type="submit">Accedi</button>
       <p class="error" id="login-error" role="alert"></p>
-      <p class="help">Le credenziali sono impostate quando avvii il server.</p>
+      <p class="help">Il titolare accede con nome utente admin e la password configurata sul server.</p>
     </form>
   </section>
 
@@ -169,6 +183,7 @@
     <header class="app-header">
       <h1>ESPORTS SRLS <span class="muted">/ ADMIN</span></h1>
       <div class="header-actions">
+        <span class="muted" id="current-user-label"></span>
         <a href="/" target="_blank" rel="noopener noreferrer">Apri il sito ↗</a>
         <button class="button button-secondary" id="logout-button" type="button">Esci</button>
       </div>
@@ -184,6 +199,8 @@
         <button type="button" data-section="coupons">Promozioni</button>
         <button type="button" data-section="settings">Impostazioni</button>
         <button type="button" data-section="monitoring">Monitoraggio</button>
+        <button type="button" data-section="site-copy">Testi del sito</button>
+        <button type="button" data-section="users">Utenti</button>
       </nav>
       <main>
         <section id="overview-panel">
@@ -246,11 +263,27 @@
               <input id="product-id" type="hidden">
               <div class="field"><label for="product-name">Nome prodotto</label><input id="product-name" maxlength="120" required></div>
               <div class="field"><label for="product-detail">Dettaglio</label><input id="product-detail" maxlength="200" required></div>
+              <div class="field"><label for="product-description">Descrizione completa</label><textarea id="product-description" maxlength="10000" rows="6" required></textarea><small>Questa descrizione apparirà nella pagina dedicata al prodotto.</small></div>
               <div class="field"><label for="product-category">Categoria</label><input id="product-category" maxlength="60" required></div>
               <div class="field"><label for="product-price">Prezzo (€)</label><input id="product-price" type="number" min="0" max="100000" step="0.01" required></div>
               <div class="field"><label for="product-tag">Etichetta (facoltativa)</label><input id="product-tag" maxlength="60"></div>
-              <div class="field"><label for="product-image">URL immagine (http/https)</label><input id="product-image" type="url" required></div>
-              <div class="field"><label for="product-alt">Testo alternativo immagine</label><input id="product-alt" maxlength="200" required></div>
+              <div class="field">
+                <label for="product-image-files">Aggiungi immagini dal dispositivo</label>
+                <input id="product-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+                <small>Puoi selezionare più file JPG, PNG o WebP; massimo 4 MB per immagine.</small>
+                <p class="help" id="product-image-upload-status" role="status" aria-live="polite"></p>
+              </div>
+              <div class="field">
+                <label for="product-image-urls">Oppure aggiungi immagini tramite URL</label>
+                <textarea id="product-image-urls" maxlength="30014" rows="3" placeholder="Incolla un URL http/https per riga"></textarea>
+                <button class="small-button" id="product-add-image-urls" type="button">Aggiungi URL</button>
+              </div>
+              <div class="field">
+                <div class="gallery-preview-heading"><strong>Anteprima immagini</strong><span id="product-image-count" role="status" aria-live="polite">0/15</span></div>
+                <div class="product-image-preview" id="product-image-preview"></div>
+                <small>La prima immagine sarà la copertina. Puoi riordinare o rimuovere le immagini prima di salvare.</small>
+              </div>
+              <div class="field"><label for="product-alt">Testo alternativo immagini</label><input id="product-alt" maxlength="200" required><small>Descrizione accessibile usata per la galleria.</small></div>
               <div class="field"><label for="product-stock">Quantità disponibile</label><input id="product-stock" type="number" min="0" max="1000000" step="1" placeholder="Vuoto = non tracciata"></div>
               <div class="field"><label for="product-stock-threshold">Avviso scorte basse a</label><input id="product-stock-threshold" type="number" min="0" max="1000000" step="1" value="5" required></div>
               <div class="form-actions"><button class="button" type="submit">Salva prodotto</button><button class="button button-secondary" id="product-reset" type="button">Annulla</button></div>
@@ -319,7 +352,7 @@
         </section>
 
         <section id="settings-panel" hidden>
-          <div class="panel-heading"><div><h2>Impostazioni negozio</h2><p>Spedizioni, contatti, banner promozionale e SEO della home page.</p></div></div>
+          <div class="panel-heading"><div><h2>Impostazioni negozio</h2><p>Spedizioni, contatti, banner, testi del sito e SEO della home page.</p></div></div>
           <form class="card" id="settings-form">
             <h3>Spedizioni e contatti</h3>
             <div class="columns">
@@ -336,6 +369,57 @@
             <div class="field"><label for="settings-seo-description">Descrizione SEO</label><textarea id="settings-seo-description" maxlength="300" required></textarea></div>
             <button class="button" type="submit">Salva impostazioni</button>
           </form>
+        </section>
+
+        <section id="site-copy-panel" hidden>
+          <div class="panel-heading"><div><h2>Testi del sito</h2><p>Modifica i testi promozionali della home page.</p></div></div>
+          <form class="card" id="site-copy-form">
+            <p class="help">Le modifiche vengono pubblicate quando premi Salva testi.</p>
+            <h3>Hero e vantaggi</h3>
+            <div class="columns">
+              <div class="field"><label for="site-copy-hero-kicker">Sottotitolo iniziale</label><input id="site-copy-hero-kicker" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-hero-title">Titolo iniziale</label><textarea id="site-copy-hero-title" maxlength="120" rows="2" required></textarea><small>Usa Invio per andare a capo.</small></div>
+              <div class="field"><label for="site-copy-hero-description">Descrizione iniziale</label><textarea id="site-copy-hero-description" maxlength="500" required></textarea></div>
+              <div class="field"><label for="site-copy-hero-cta">Pulsante iniziale</label><input id="site-copy-hero-cta" maxlength="80" required></div>
+              <div class="field"><label for="site-copy-setup-perk">Vantaggio del negozio</label><input id="site-copy-setup-perk" maxlength="80" required></div>
+              <div class="field"><label for="site-copy-returns-perk">Testo resi</label><input id="site-copy-returns-perk" maxlength="80" required></div>
+            </div>
+            <h3>Catalogo, community e blog</h3>
+            <div class="columns">
+              <div class="field"><label for="site-copy-shop-kicker">Sottotitolo catalogo</label><input id="site-copy-shop-kicker" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-shop-title">Titolo catalogo</label><input id="site-copy-shop-title" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-shop-description">Descrizione catalogo</label><textarea id="site-copy-shop-description" maxlength="500" required></textarea></div>
+              <div class="field"><label for="site-copy-community-cta">Pulsante community</label><input id="site-copy-community-cta" maxlength="80" required></div>
+              <div class="field"><label for="site-copy-blog-kicker">Sottotitolo blog</label><input id="site-copy-blog-kicker" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-blog-title">Titolo blog</label><input id="site-copy-blog-title" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-blog-description">Descrizione blog</label><textarea id="site-copy-blog-description" maxlength="500" required></textarea></div>
+            </div>
+            <h3>Newsletter e footer</h3>
+            <div class="columns">
+              <div class="field"><label for="site-copy-newsletter-kicker">Sottotitolo newsletter</label><input id="site-copy-newsletter-kicker" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-newsletter-title">Titolo newsletter</label><input id="site-copy-newsletter-title" maxlength="120" required></div>
+              <div class="field"><label for="site-copy-newsletter-description">Descrizione newsletter</label><textarea id="site-copy-newsletter-description" maxlength="300" required></textarea></div>
+              <div class="field"><label for="site-copy-newsletter-email-placeholder">Segnaposto email</label><input id="site-copy-newsletter-email-placeholder" maxlength="80" required></div>
+              <div class="field"><label for="site-copy-newsletter-button">Pulsante newsletter</label><input id="site-copy-newsletter-button" maxlength="80" required></div>
+              <div class="field"><label for="site-copy-newsletter-success">Messaggio dopo iscrizione</label><input id="site-copy-newsletter-success" maxlength="180" required></div>
+              <div class="field"><label for="site-copy-footer-note">Testo sotto al logo nel footer</label><input id="site-copy-footer-note" maxlength="120" required></div>
+            </div>
+            <button class="button" type="submit">Salva testi</button>
+          </form>
+        </section>
+
+        <section id="users-panel" hidden>
+          <div class="panel-heading"><div><h2>Utenti del pannello</h2><p>Crea account personali e assegna a ciascuno solo le sezioni necessarie.</p></div></div>
+          <div class="columns">
+            <form class="card" id="admin-user-form">
+              <h3>Nuovo utente</h3>
+              <div class="field"><label for="new-admin-username">Nome utente</label><input id="new-admin-username" minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]{3,32}" autocomplete="off" required></div>
+              <div class="field"><label for="new-admin-password">Password iniziale</label><input id="new-admin-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><small>Almeno 12 caratteri. Comunicala all’utente in modo sicuro.</small></div>
+              <div class="field"><label for="new-admin-role">Ruolo</label><select id="new-admin-role"><option value="orders">Ordini</option><option value="content">Contenuti</option><option value="admin">Amministratore</option></select></div>
+              <button class="button" type="submit">Crea account</button>
+            </form>
+            <div class="card"><h3>Account esistenti</h3><div class="item-list" id="admin-user-list"></div></div>
+          </div>
         </section>
 
         <section id="monitoring-panel" hidden>
@@ -361,7 +445,11 @@
     let csrfToken = "";
     let posts = [];
     let products = [];
+    let productImages = [];
+    let productImagesUploading = false;
     let coupons = [];
+    let currentUser = null;
+    let adminUsers = [];
     let monitoring = { columns: [], rows: [] };
     let toastTimer;
     let analyticsTimer;
@@ -399,12 +487,18 @@
       toastTimer = setTimeout(() => toast.classList.remove("visible"), 3000);
     }
 
-    function showDashboard() {
+    function showDashboard(user) {
+      currentUser = user;
+      document.getElementById("current-user-label").textContent = `${user.username} · ${user.roleLabel}`;
+      document.querySelectorAll(".sidebar button").forEach(button => {
+        button.hidden = !user.sections.includes(button.dataset.section);
+      });
       loginView.hidden = true;
       dashboard.hidden = false;
     }
 
     function showLogin() {
+      currentUser = null;
       dashboard.hidden = true;
       loginView.hidden = false;
       csrfToken = "";
@@ -449,8 +543,8 @@
       const list = document.getElementById("product-list");
       list.innerHTML = filtered.length ? filtered.map(product => `
         <article class="item">
-          <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.category)} · ${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(product.price)}</p><p>${product.stockQuantity === null ? "Scorte non tracciate" : product.stockQuantity === 0 ? "Esaurito" : product.stockQuantity <= product.lowStockThreshold ? `Scorte basse: ${product.stockQuantity}` : `Disponibili: ${product.stockQuantity}`}</p></div>
-          <div class="item-actions"><button class="small-button" type="button" data-edit-product="${product.id}">Modifica</button><button class="small-button" type="button" data-delete-product="${product.id}">Elimina</button></div>
+          <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.category)} · ${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(product.price)}</p><p>${product.images.length} ${product.images.length === 1 ? "immagine" : "immagini"} · ${product.stockQuantity === null ? "Scorte non tracciate" : product.stockQuantity === 0 ? "Esaurito" : product.stockQuantity <= product.lowStockThreshold ? `Scorte basse: ${product.stockQuantity}` : `Disponibili: ${product.stockQuantity}`}</p></div>
+          <div class="item-actions"><a class="small-button" href="${escapeHtml(product.url)}" target="_blank" rel="noopener">Apri pagina</a><button class="small-button" type="button" data-edit-product="${product.id}">Modifica</button><button class="small-button" type="button" data-delete-product="${product.id}">Elimina</button></div>
         </article>`).join("") : '<p class="empty">Nessun prodotto presente.</p>';
     }
 
@@ -535,6 +629,60 @@
       document.getElementById("settings-banner-text").value = settings.promoBannerText;
       document.getElementById("settings-seo-title").value = settings.seoTitle;
       document.getElementById("settings-seo-description").value = settings.seoDescription;
+    }
+
+    const siteCopyInputIds = {
+      heroKicker: "site-copy-hero-kicker",
+      heroTitle: "site-copy-hero-title",
+      heroDescription: "site-copy-hero-description",
+      heroCta: "site-copy-hero-cta",
+      setupPerk: "site-copy-setup-perk",
+      returnsPerk: "site-copy-returns-perk",
+      shopKicker: "site-copy-shop-kicker",
+      shopTitle: "site-copy-shop-title",
+      shopDescription: "site-copy-shop-description",
+      communityCta: "site-copy-community-cta",
+      blogKicker: "site-copy-blog-kicker",
+      blogTitle: "site-copy-blog-title",
+      blogDescription: "site-copy-blog-description",
+      newsletterKicker: "site-copy-newsletter-kicker",
+      newsletterTitle: "site-copy-newsletter-title",
+      newsletterDescription: "site-copy-newsletter-description",
+      newsletterEmailPlaceholder: "site-copy-newsletter-email-placeholder",
+      newsletterButton: "site-copy-newsletter-button",
+      newsletterSuccess: "site-copy-newsletter-success",
+      footerNote: "site-copy-footer-note"
+    };
+
+    async function loadSiteCopy() {
+      const copy = await request("/api/admin/site-copy");
+      for (const [key, id] of Object.entries(siteCopyInputIds)) {
+        document.getElementById(id).value = copy[key];
+      }
+    }
+
+    function renderAdminUsers() {
+      const root = document.getElementById("admin-user-list");
+      root.innerHTML = adminUsers.map(user => `
+        <article class="item">
+          <div class="user-account">
+            <h3>${escapeHtml(user.username)}${user.isBootstrap ? " · account principale" : ""}</h3>
+            ${user.isBootstrap
+              ? '<p>La password è gestita dalla variabile ESPORTS_ADMIN_PASSWORD sul server.</p>'
+              : `<div class="field"><label for="user-role-${user.id}">Ruolo</label><select id="user-role-${user.id}" data-user-role="${user.id}">${[
+                ["orders", "Ordini"], ["content", "Contenuti"], ["admin", "Amministratore"]
+              ].map(([role, label]) => `<option value="${role}"${user.role === role ? " selected" : ""}>${label}</option>`).join("")}</select></div>
+              <div class="field check-row"><input id="user-active-${user.id}" type="checkbox" data-user-active="${user.id}"${user.active ? " checked" : ""}><label for="user-active-${user.id}">Account attivo</label></div>
+              <div class="field"><label for="user-password-${user.id}">Reimposta password (facoltativo)</label><input id="user-password-${user.id}" type="password" data-user-password="${user.id}" minlength="12" maxlength="128" autocomplete="new-password"></div>
+              <button class="small-button" type="button" data-save-admin-user="${user.id}">Salva account</button>`}
+          </div>
+          <span class="status-chip">${escapeHtml(user.roleLabel)} · ${user.active ? "Attivo" : "Disattivato"}</span>
+        </article>`).join("") || '<p class="empty">Nessun account presente.</p>';
+    }
+
+    async function loadAdminUsers() {
+      adminUsers = await request("/api/admin/users");
+      renderAdminUsers();
     }
 
     async function loadSales() {
@@ -678,10 +826,16 @@
       if (section === "sales") await loadSales();
       if (section === "coupons") await loadCoupons();
       if (section === "settings") await loadSettings();
+      if (section === "site-copy") await loadSiteCopy();
       if (section === "monitoring") await loadMonitoring();
+      if (section === "users") await loadAdminUsers();
     }
 
     async function navigateToSection(section) {
+      if (!currentUser || !currentUser.sections.includes(section)) {
+        notify("Il tuo account non è autorizzato a questa sezione.", true);
+        return;
+      }
       document.querySelectorAll(".sidebar button").forEach(button => {
         if (button.dataset.section === section) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
@@ -706,13 +860,47 @@
       updatePostSeoPreview();
     }
 
+    function renderProductImagePreview() {
+      const preview = document.getElementById("product-image-preview");
+      document.getElementById("product-image-count").textContent = `${productImages.length}/15 immagini`;
+      preview.innerHTML = productImages.length ? productImages.map((image, index) => `
+        <article class="product-image-card">
+          <img src="${escapeHtml(image.src)}" alt="${escapeHtml(document.getElementById("product-alt").value.trim() || `Anteprima immagine ${index + 1}`)}">
+          <p class="cover-label">${index === 0 ? "Copertina" : `Immagine ${index + 1}`}</p>
+          <p title="${escapeHtml(image.label)}">${escapeHtml(image.label)}</p>
+          <div class="product-image-actions">
+            <button class="small-button" type="button" data-image-move="${index}" data-direction="-1" aria-label="Sposta immagine ${index + 1} in alto" ${index === 0 || productImagesUploading ? "disabled" : ""}>↑</button>
+            <button class="small-button" type="button" data-image-move="${index}" data-direction="1" aria-label="Sposta immagine ${index + 1} in basso" ${index === productImages.length - 1 || productImagesUploading ? "disabled" : ""}>↓</button>
+            <button class="small-button" type="button" data-image-remove="${index}" aria-label="Rimuovi immagine ${index + 1}" ${productImagesUploading ? "disabled" : ""}>×</button>
+          </div>
+        </article>`).join("") : '<p class="product-image-empty">Aggiungi almeno un’immagine per vedere l’anteprima del prodotto.</p>';
+    }
+
+    function readImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.addEventListener("load", () => {
+          const result = String(reader.result || "");
+          const base64 = result.slice(result.indexOf(",") + 1);
+          if (!base64) reject(new Error(`Impossibile leggere ${file.name}.`));
+          else resolve(base64);
+        });
+        reader.addEventListener("error", () => reject(new Error(`Impossibile leggere ${file.name}.`)));
+        reader.readAsDataURL(file);
+      });
+    }
+
     function resetProductForm() {
       document.getElementById("product-form").reset();
       document.getElementById("product-id").value = "";
       document.getElementById("product-form-title").textContent = "Nuovo prodotto";
       document.getElementById("product-stock").value = "";
       document.getElementById("product-stock-threshold").value = "5";
+      productImages = [];
+      renderProductImagePreview();
     }
+
+    renderProductImagePreview();
 
     document.getElementById("login-form").addEventListener("submit", async event => {
       event.preventDefault();
@@ -721,13 +909,16 @@
       try {
         const result = await request("/api/admin/login", {
           method: "POST",
-          body: JSON.stringify({ password: document.getElementById("admin-password").value })
+          body: JSON.stringify({
+            username: document.getElementById("admin-username").value,
+            password: document.getElementById("admin-password").value
+          })
         });
         csrfToken = result.csrfToken;
         document.getElementById("admin-password").value = "";
-        showDashboard();
-        await navigateToSection("overview");
-        startAnalyticsPolling();
+        showDashboard(result.user);
+        await navigateToSection(result.user.sections[0]);
+        if (result.user.role === "admin") startAnalyticsPolling();
       } catch (requestError) {
         error.textContent = requestError.message;
       }
@@ -804,16 +995,121 @@
       }
     });
 
+    document.getElementById("product-image-files").addEventListener("change", async event => {
+      const input = event.target;
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      if (files.length > 15 - productImages.length) {
+        notify(`Puoi aggiungere ancora ${15 - productImages.length} ${15 - productImages.length === 1 ? "immagine" : "immagini"}.`, true);
+        input.value = "";
+        return;
+      }
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      const invalidFile = files.find(file => !allowedTypes.includes(file.type) || file.size === 0 || file.size > 4 * 1024 * 1024);
+      if (invalidFile) {
+        notify(`${invalidFile.name}: usa un file JPG, PNG o WebP fino a 4 MB.`, true);
+        input.value = "";
+        return;
+      }
+
+      productImagesUploading = true;
+      const uploadStatus = document.getElementById("product-image-upload-status");
+      const saveButton = document.querySelector('#product-form button[type="submit"]');
+      saveButton.disabled = true;
+      renderProductImagePreview();
+      try {
+        for (let index = 0; index < files.length; index += 1) {
+          const file = files[index];
+          uploadStatus.textContent = `Caricamento immagine ${index + 1} di ${files.length}: ${file.name}`;
+          const data = await readImageFile(file);
+          const uploaded = await request("/api/admin/product-images", {
+            method: "POST",
+            body: JSON.stringify({ mimeType: file.type, data })
+          });
+          productImages.push({ src: uploaded.url, label: file.name });
+          renderProductImagePreview();
+        }
+        uploadStatus.textContent = `${productImages.length}/15 immagini pronte. Verifica l’anteprima prima di salvare.`;
+        notify("Immagini caricate: controlla l’anteprima prima di salvare.");
+      } catch (error) {
+        uploadStatus.textContent = "Caricamento interrotto. Verifica le immagini e riprova.";
+        notify(error.message, true);
+      } finally {
+        productImagesUploading = false;
+        saveButton.disabled = false;
+        input.value = "";
+        renderProductImagePreview();
+      }
+    });
+
+    document.getElementById("product-add-image-urls").addEventListener("click", () => {
+      const input = document.getElementById("product-image-urls");
+      const urls = input.value.split(/\r?\n/).map(url => url.trim()).filter(Boolean);
+      if (!urls.length) {
+        notify("Incolla almeno un URL immagine.", true);
+        input.focus();
+        return;
+      }
+      if (urls.length > 15 - productImages.length) {
+        notify(`Puoi aggiungere ancora ${15 - productImages.length} ${15 - productImages.length === 1 ? "immagine" : "immagini"}.`, true);
+        return;
+      }
+      const invalidUrl = urls.find(value => {
+        try {
+          const url = new URL(value);
+          return !["http:", "https:"].includes(url.protocol);
+        } catch {
+          return true;
+        }
+      });
+      if (invalidUrl) {
+        notify("Ogni immagine deve avere un URL http o https valido.", true);
+        return;
+      }
+      productImages.push(...urls.map(src => ({ src, label: new URL(src).hostname })));
+      input.value = "";
+      renderProductImagePreview();
+      notify("URL aggiunti all’anteprima. Salva il prodotto per pubblicarli.");
+    });
+
+    document.getElementById("product-alt").addEventListener("input", renderProductImagePreview);
+    document.getElementById("product-image-preview").addEventListener("click", event => {
+      if (productImagesUploading) return;
+      const removeButton = event.target.closest("[data-image-remove]");
+      if (removeButton) {
+        productImages.splice(Number(removeButton.dataset.imageRemove), 1);
+        renderProductImagePreview();
+        return;
+      }
+      const moveButton = event.target.closest("[data-image-move]");
+      if (!moveButton) return;
+      const index = Number(moveButton.dataset.imageMove);
+      const destination = index + Number(moveButton.dataset.direction);
+      if (destination < 0 || destination >= productImages.length) return;
+      [productImages[index], productImages[destination]] = [productImages[destination], productImages[index]];
+      renderProductImagePreview();
+    });
+
     document.getElementById("product-form").addEventListener("submit", async event => {
       event.preventDefault();
+      if (productImagesUploading) {
+        notify("Attendi il completamento del caricamento immagini.", true);
+        return;
+      }
+      if (productImages.length < 1 || productImages.length > 15) {
+        notify("Aggiungi da 1 a 15 immagini e controlla l’anteprima.", true);
+        document.getElementById("product-image-files").focus();
+        return;
+      }
       const id = document.getElementById("product-id").value;
       const product = {
         name: document.getElementById("product-name").value,
         detail: document.getElementById("product-detail").value,
+        description: document.getElementById("product-description").value,
         category: document.getElementById("product-category").value,
         price: document.getElementById("product-price").value,
         tag: document.getElementById("product-tag").value,
-        image: document.getElementById("product-image").value,
+        images: productImages.map(image => image.src),
         alt: document.getElementById("product-alt").value,
         stockQuantity: document.getElementById("product-stock").value,
         lowStockThreshold: document.getElementById("product-stock-threshold").value
@@ -835,10 +1131,13 @@
         document.getElementById("product-id").value = product.id;
         document.getElementById("product-name").value = product.name;
         document.getElementById("product-detail").value = product.detail;
+        document.getElementById("product-description").value = product.description || product.detail;
         document.getElementById("product-category").value = product.category;
         document.getElementById("product-price").value = product.price;
         document.getElementById("product-tag").value = product.tag;
-        document.getElementById("product-image").value = product.image;
+        productImages = (product.images?.length ? product.images : [product.image])
+          .map((src, index) => ({ src, label: `Immagine ${index + 1}` }));
+        renderProductImagePreview();
         document.getElementById("product-alt").value = product.alt;
         document.getElementById("product-stock").value = product.stockQuantity ?? "";
         document.getElementById("product-stock-threshold").value = product.lowStockThreshold;
@@ -941,6 +1240,55 @@
       } catch (error) { notify(error.message, true); }
     });
 
+    document.getElementById("site-copy-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const copy = Object.fromEntries(Object.entries(siteCopyInputIds).map(([key, id]) => [
+        key,
+        document.getElementById(id).value
+      ]));
+      try {
+        await request("/api/admin/site-copy", { method: "PUT", body: JSON.stringify(copy) });
+        notify("Testi del sito aggiornati.");
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("admin-user-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const usernameInput = document.getElementById("new-admin-username");
+      const passwordInput = document.getElementById("new-admin-password");
+      try {
+        await request("/api/admin/users", {
+          method: "POST",
+          body: JSON.stringify({
+            username: usernameInput.value,
+            password: passwordInput.value,
+            role: document.getElementById("new-admin-role").value
+          })
+        });
+        event.target.reset();
+        await loadAdminUsers();
+        notify("Account creato.");
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("admin-user-list").addEventListener("click", async event => {
+      const button = event.target.closest("[data-save-admin-user]");
+      if (!button) return;
+      const userId = button.dataset.saveAdminUser;
+      try {
+        await request(`/api/admin/users/${userId}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            role: document.querySelector(`[data-user-role="${userId}"]`).value,
+            active: document.querySelector(`[data-user-active="${userId}"]`).checked,
+            password: document.querySelector(`[data-user-password="${userId}"]`).value
+          })
+        });
+        await loadAdminUsers();
+        notify("Account aggiornato.");
+      } catch (error) { notify(error.message, true); }
+    });
+
     document.getElementById("orders-table").addEventListener("change", async event => {
       const select = event.target.closest("[data-order-status]");
       if (!select) return;
@@ -1033,9 +1381,9 @@
         const session = await request("/api/admin/session");
         if (session.authenticated) {
           csrfToken = session.csrfToken;
-          showDashboard();
-          await navigateToSection("overview");
-          startAnalyticsPolling();
+          showDashboard(session.user);
+          await navigateToSection(session.user.sections[0]);
+          if (session.user.role === "admin") startAnalyticsPolling();
         }
       } catch (error) {
         document.getElementById("login-error").textContent = `Impossibile contattare il server: ${error.message}`;

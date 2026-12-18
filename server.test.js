@@ -48,16 +48,20 @@ async function jsonRequest(url, options = {}) {
   return { response, body: await response.json() };
 }
 
-function adminOptions(method, body) {
+function sessionOptions(cookie, token, method, body) {
   return {
     method,
     headers: {
-      Cookie: sessionCookie,
-      "X-CSRF-Token": csrfToken,
+      Cookie: cookie,
+      "X-CSRF-Token": token,
       ...(body === undefined ? {} : { "Content-Type": "application/json" })
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   };
+}
+
+function adminOptions(method, body) {
+  return sessionOptions(sessionCookie, csrfToken, method, body);
 }
 
 test("the server can start with SMTP host configured before credentials are added", async () => {
@@ -90,7 +94,19 @@ test("the server can start with SMTP host configured before credentials are adde
 test("admin login, CRUD contenuti, community e registrazione ordini", async () => {
   const adminPage = await fetch(`${baseUrl}/admin`);
   assert.equal(adminPage.status, 200);
-  assert.match(await adminPage.text(), /id="monitoring-panel"/);
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /id="monitoring-panel"/);
+  assert.match(adminHtml, /id="product-image-files" type="file"[^>]*multiple/);
+  assert.match(adminHtml, /id="product-image-preview"/);
+  assert.match(adminHtml, /id="site-copy-form"/);
+  assert.match(adminHtml, /id="admin-user-form"/);
+  assert.match(adminHtml, /id="admin-username"/);
+  const unauthenticatedUpload = await jsonRequest("/api/admin/product-images", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mimeType: "image/png", data: "AA==" })
+  });
+  assert.equal(unauthenticatedUpload.response.status, 401);
 
   const checkoutWithoutStripe = await jsonRequest("/api/checkout", {
     method: "POST",
@@ -198,22 +214,104 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.equal(unauthenticated.response.status, 401);
   const unauthenticatedMonitoring = await jsonRequest("/api/admin/monitoring");
   assert.equal(unauthenticatedMonitoring.response.status, 401);
+  const unauthenticatedSiteCopy = await jsonRequest("/api/admin/site-copy");
+  assert.equal(unauthenticatedSiteCopy.response.status, 401);
+  const unauthenticatedUsers = await jsonRequest("/api/admin/users");
+  assert.equal(unauthenticatedUsers.response.status, 401);
 
   const wrongPassword = await jsonRequest("/api/admin/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: "password-errata" })
+    body: JSON.stringify({ username: "admin", password: "password-errata" })
   });
   assert.equal(wrongPassword.response.status, 401);
 
   const login = await jsonRequest("/api/admin/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: "TestPassword-2026!" })
+    body: JSON.stringify({ username: "admin", password: "TestPassword-2026!" })
   });
   assert.equal(login.response.status, 200);
+  assert.equal(login.body.user.username, "admin");
+  assert.equal(login.body.user.role, "admin");
   sessionCookie = login.response.headers.get("set-cookie").split(";")[0];
   csrfToken = login.body.csrfToken;
+
+  const bootstrapUser = await jsonRequest("/api/admin/users", adminOptions("GET"));
+  assert.equal(bootstrapUser.response.status, 200);
+  assert.equal(bootstrapUser.body.length, 1);
+  assert.equal(bootstrapUser.body[0].isBootstrap, true);
+
+  const contentUser = await jsonRequest("/api/admin/users", adminOptions("POST", {
+    username: "editor",
+    password: "EditorPassword-2026!",
+    role: "content"
+  }));
+  assert.equal(contentUser.response.status, 201);
+  assert.equal(contentUser.body.role, "content");
+  const duplicateUser = await jsonRequest("/api/admin/users", adminOptions("POST", {
+    username: "EDITOR",
+    password: "AnotherPassword-2026!",
+    role: "orders"
+  }));
+  assert.equal(duplicateUser.response.status, 409);
+
+  const ordersUser = await jsonRequest("/api/admin/users", adminOptions("POST", {
+    username: "warehouse",
+    password: "OrdersPassword-2026!",
+    role: "orders"
+  }));
+  assert.equal(ordersUser.response.status, 201);
+  const ordersLogin = await jsonRequest("/api/admin/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "warehouse", password: "OrdersPassword-2026!" })
+  });
+  assert.equal(ordersLogin.response.status, 200);
+  const ordersCookie = ordersLogin.response.headers.get("set-cookie").split(";")[0];
+  const ordersOptions = (method, body) => sessionOptions(ordersCookie, ordersLogin.body.csrfToken, method, body);
+  assert.equal((await jsonRequest("/api/admin/orders", ordersOptions("GET"))).response.status, 200);
+  assert.equal((await jsonRequest("/api/admin/products", ordersOptions("GET"))).response.status, 403);
+  assert.equal((await jsonRequest("/api/admin/users", ordersOptions("GET"))).response.status, 403);
+
+  const editorLogin = await jsonRequest("/api/admin/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "editor", password: "EditorPassword-2026!" })
+  });
+  assert.equal(editorLogin.response.status, 200);
+  const editorCookie = editorLogin.response.headers.get("set-cookie").split(";")[0];
+  const editorOptions = (method, body) => sessionOptions(editorCookie, editorLogin.body.csrfToken, method, body);
+  assert.equal((await jsonRequest("/api/admin/products", editorOptions("GET"))).response.status, 200);
+  assert.equal((await jsonRequest("/api/admin/site-copy", editorOptions("GET"))).response.status, 200);
+  assert.equal((await jsonRequest("/api/admin/orders", editorOptions("GET"))).response.status, 403);
+  assert.equal((await jsonRequest("/api/admin/settings", editorOptions("GET"))).response.status, 403);
+
+  const disabledEditor = await jsonRequest(`/api/admin/users/${contentUser.body.id}`, adminOptions("PUT", {
+    role: "content",
+    active: false,
+    password: ""
+  }));
+  assert.equal(disabledEditor.response.status, 200);
+  assert.equal((await jsonRequest("/api/admin/session", editorOptions("GET"))).body.authenticated, false);
+
+  const pngData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j/sQAAAAASUVORK5CYII=";
+  const uploadedImage = await jsonRequest("/api/admin/product-images", adminOptions("POST", {
+    mimeType: "image/png",
+    data: pngData
+  }));
+  assert.equal(uploadedImage.response.status, 201);
+  assert.match(uploadedImage.body.url, /^\/uploads\/products\/[a-f0-9]{32}\.png$/);
+  const storedImage = await fetch(`${baseUrl}${uploadedImage.body.url}`);
+  assert.equal(storedImage.status, 200);
+  assert.equal(storedImage.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await storedImage.arrayBuffer()), Buffer.from(pngData, "base64"));
+
+  const invalidUploadedImage = await jsonRequest("/api/admin/product-images", adminOptions("POST", {
+    mimeType: "image/png",
+    data: Buffer.from("not an image").toString("base64")
+  }));
+  assert.equal(invalidUploadedImage.response.status, 400);
 
   const initialMonitoring = await jsonRequest("/api/admin/monitoring", adminOptions("GET"));
   assert.equal(initialMonitoring.response.status, 200);
@@ -278,10 +376,14 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   const createdProduct = await jsonRequest("/api/admin/products", adminOptions("POST", {
     name: "Prodotto di test",
     detail: "Dettaglio",
+    description: "Descrizione completa del prodotto di test.",
     category: "Mouse",
     price: 39.9,
     tag: "",
-    image: "https://example.com/product.jpg",
+    images: [
+      uploadedImage.body.url,
+      ...Array.from({ length: 14 }, (_, index) => `https://example.com/product-${index + 2}.jpg`)
+    ],
     alt: "Immagine prodotto",
     stockQuantity: 3,
     lowStockThreshold: 2
@@ -291,6 +393,28 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   const savedProduct = productList.body.find(product => product.id === createdProduct.body.id);
   assert.equal(savedProduct.stockQuantity, 3);
   assert.equal(savedProduct.lowStockThreshold, 2);
+  assert.equal(savedProduct.description, "Descrizione completa del prodotto di test.");
+  assert.equal(savedProduct.images.length, 15);
+  assert.equal(savedProduct.image, uploadedImage.body.url);
+  assert.match(savedProduct.url, /^\/prodotti\/\d+\/prodotto-di-test$/);
+
+  const productPage = await fetch(`${baseUrl}${savedProduct.url}`);
+  assert.equal(productPage.status, 200);
+  const productHtml = await productPage.text();
+  assert.match(productHtml, /Descrizione completa del prodotto di test\./);
+  assert.match(productHtml, /39,90\u00a0€/);
+  assert.equal((productHtml.match(/aria-label="Mostra immagine/g) || []).length, 15);
+
+  const invalidImageCount = await jsonRequest("/api/admin/products", adminOptions("POST", {
+    name: "Prodotto troppe immagini",
+    detail: "Test limite galleria",
+    description: "Test limite galleria immagini.",
+    category: "Mouse",
+    price: 39.9,
+    images: Array.from({ length: 16 }, (_, index) => `https://example.com/product-${index}.jpg`),
+    alt: "Immagine prodotto"
+  }));
+  assert.equal(invalidImageCount.response.status, 400);
 
   const invalidStock = await jsonRequest(`/api/admin/products/${createdProduct.body.id}`, adminOptions("PUT", {
     name: "Prodotto di test",
@@ -322,8 +446,26 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.equal(settingsResponse.body.contactEmail, "negozio@example.com");
   const publicSettings = await jsonRequest("/api/public");
   assert.equal(publicSettings.body.settings.promoBannerEnabled, false);
+  assert.equal(publicSettings.body.siteCopy.heroTitle, "Gioca.\nConquista.");
+  const adminSiteCopy = await jsonRequest("/api/admin/site-copy", adminOptions("GET"));
+  const siteCopyUpdate = await jsonRequest("/api/admin/site-copy", adminOptions("PUT", {
+    ...adminSiteCopy.body,
+    heroTitle: "Gioca.\nConquista il match.",
+    newsletterSuccess: "Iscrizione completata."
+  }));
+  assert.equal(siteCopyUpdate.response.status, 200);
+  const updatedSiteCopy = await jsonRequest("/api/public");
+  assert.equal(updatedSiteCopy.body.siteCopy.heroTitle, "Gioca.\nConquista il match.");
+  assert.equal(updatedSiteCopy.body.siteCopy.newsletterSuccess, "Iscrizione completata.");
+  const invalidSiteCopy = await jsonRequest("/api/admin/site-copy", adminOptions("PUT", {
+    ...adminSiteCopy.body,
+    heroTitle: ""
+  }));
+  assert.equal(invalidSiteCopy.response.status, 400);
   const homePage = await fetch(`${baseUrl}/`);
-  assert.match(await homePage.text(), /<title>Negozio test<\/title>/);
+  const homeHtml = await homePage.text();
+  assert.match(homeHtml, /<title>Negozio test<\/title>/);
+  assert.match(homeHtml, /id="hero-kicker"/);
 
   const createdCoupon = await jsonRequest("/api/admin/coupons", adminOptions("POST", {
     code: "TEST10",

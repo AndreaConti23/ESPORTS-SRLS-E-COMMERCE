@@ -38,8 +38,10 @@ Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nel
 ## Funzioni disponibili
 
 - Creazione, modifica, pubblicazione e rimozione di articoli.
-- Gestione del catalogo, prezzi, quantità e avvisi di scorte basse.
+- Gestione del catalogo, prezzi, descrizioni complete, quantità e avvisi di scorte basse.
+- Pagina dedicata per ogni prodotto, con galleria fino a 15 immagini. Nel pannello puoi caricare più file JPG, PNG o WebP (massimo 4 MB ciascuno), aggiungere URL, vedere l’anteprima, riordinare e rimuovere immagini prima di salvare; la prima immagine è la copertina. I file caricati sono conservati accanto al database, quindi su Render nel disco persistente `/var/data/product-images`.
 - Modifica dei testi della community e del link Discord.
+- Modifica dal pannello dei testi promozionali della home: hero, vantaggi, catalogo, community, blog, newsletter e footer. Le modifiche vengono salvate in SQLite e mostrate dal sito; checkout e messaggi tecnici restano invariati.
 - Consultazione degli ordini, stato, corriere e codice di tracciamento.
 - Checkout con campi cliente raggruppati per destinatario, contatti e indirizzo di consegna.
 - Statistiche ricavi, ordini pagati e prodotti più venduti.
@@ -47,6 +49,7 @@ Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nel
 - Impostazioni di spedizione, contatti, banner promozionali e SEO della home.
 - Campi SEO per gli articoli, anteprima in admin e pagine articolo indicizzabili.
 - Sezione Monitoraggio con righe e colonne personalizzabili, salvataggio su SQLite ed esportazione CSV compatibile con Excel.
+- Accesso al pannello con account personali e ruoli: Amministratore (tutto), Ordini (ordini e tracking) e Contenuti (prodotti, blog, community e testi del sito). Gli account si creano e disattivano dalla sezione Utenti; ogni password ha almeno 12 caratteri. Il titolare usa `admin` e la password `ESPORTS_ADMIN_PASSWORD`.
 - Visite totali persistenti e sessioni attive aggiornate nella dashboard ogni 5 secondi.
 - Gli articoli pubblicati, il catalogo e i contenuti community vengono letti dal sito dal database.
 
