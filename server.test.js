@@ -416,6 +416,8 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   const productPage = await fetch(`${baseUrl}${savedProduct.url}`);
   assert.equal(productPage.status, 200);
   const productHtml = await productPage.text();
+  assert.match(productHtml, /<title>Prodotto di test \| ESPORTS GEAR<\/title>/);
+  assert.match(productHtml, /class="brand" href="\/">ESPORTS GEAR/);
   assert.match(productHtml, /Descrizione completa del prodotto di test\./);
   assert.match(productHtml, /39,90\u00a0€/);
   assert.equal((productHtml.match(/aria-label="Mostra immagine/g) || []).length, 15);
@@ -444,6 +446,8 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   }));
   assert.equal(invalidStock.response.status, 400);
 
+  const initialStoreSettings = await jsonRequest("/api/admin/settings", adminOptions("GET"));
+  assert.equal(initialStoreSettings.body.seoTitle, "ESPORTS GEAR — Il tuo setup. Il tuo game.");
   const settingsUpdate = await jsonRequest("/api/admin/settings", adminOptions("PUT", {
     shippingFee: 4.9,
     freeShippingThreshold: 100,
@@ -482,6 +486,9 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.match(homeHtml, /<title>Negozio test<\/title>/);
   assert.match(homeHtml, /id="hero-kicker"/);
   assert.match(homeHtml, /class="cart-icon"/);
+  assert.match(homeHtml, /class="wordmark" href="#" aria-label="ESPORTS GEAR/);
+  assert.match(homeHtml, /class="footer-brand" href="#">ESPORTS GEAR/);
+  assert.match(homeHtml, /Il tuo setup\. Il tuo game\./);
   assert.match(homeHtml, /id="language-toggle"/);
   assert.match(homeHtml, /data-language="fr"/);
   assert.match(homeHtml, /data-language="pt"/);

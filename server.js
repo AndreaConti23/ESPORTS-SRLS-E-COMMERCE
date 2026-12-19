@@ -43,20 +43,20 @@ const initialSiteCopy = {
   heroCta: "Scopri il gear",
   setupPerk: "Gear per ogni playstyle",
   returnsPerk: "Reso semplice entro 30 giorni",
-  shopKicker: "ESPORTS SRLS gear shop",
+  shopKicker: "ESPORTS GEAR",
   shopTitle: "Setup da pro.",
   shopDescription: "Mouse, tastiere, audio e apparel: trova il gear giusto per il tuo prossimo livello.",
   communityCta: "Unisciti su Discord",
-  blogKicker: "ESPORTS SRLS / INSIGHTS",
+  blogKicker: "ESPORTS GEAR / INSIGHTS",
   blogTitle: "Dentro il game.",
   blogDescription: "Guide, setup e storie dalla scena e-sports: idee pratiche per giocare al tuo meglio.",
   newsletterKicker: "Drop, novità e community",
   newsletterTitle: "Entra nel team.",
-  newsletterDescription: "Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS SRLS.",
+  newsletterDescription: "Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS GEAR.",
   newsletterEmailPlaceholder: "La tua email",
   newsletterButton: "Iscriviti ↗",
   newsletterSuccess: "GG! Iscrizione simulata in questa demo.",
-  footerNote: "Gear up. Play your game."
+  footerNote: "Il tuo setup. Il tuo game."
 };
 
 const siteCopyFields = [
@@ -200,7 +200,7 @@ function createDatabase(dbPath) {
       promo_banner_text TEXT NOT NULL DEFAULT '',
       contact_email TEXT NOT NULL DEFAULT '',
       contact_phone TEXT NOT NULL DEFAULT '',
-      seo_title TEXT NOT NULL DEFAULT 'ESPORTS SRLS — Gear da competizione',
+      seo_title TEXT NOT NULL DEFAULT 'ESPORTS GEAR — Il tuo setup. Il tuo game.',
       seo_description TEXT NOT NULL DEFAULT 'Gear e abbigliamento e-sports per portare il tuo game al livello successivo.'
     );
     CREATE TABLE IF NOT EXISTS site_copy (
@@ -299,9 +299,19 @@ function createDatabase(dbPath) {
   db.prepare("UPDATE orders SET paid_at = created_at WHERE paid_at IS NULL AND status IN ('Pagato', 'In preparazione', 'Spedito')").run();
   db.prepare("INSERT OR IGNORE INTO store_settings (id, free_shipping_threshold_cents, promo_banner_enabled, promo_banner_text) VALUES (1, 9900, 1, ?)")
     .run("Spedizione gratuita da 99€ · Gear pronto per il prossimo match");
+  db.prepare("UPDATE store_settings SET seo_title = ? WHERE id = 1 AND seo_title = ?")
+    .run("ESPORTS GEAR — Il tuo setup. Il tuo game.", "ESPORTS SRLS — Gear da competizione");
   const siteCopyColumns = siteCopyFields.map(([, column]) => column);
   db.prepare(`INSERT OR IGNORE INTO site_copy (id, ${siteCopyColumns.join(", ")}) VALUES (1, ${siteCopyFields.map(() => "?").join(", ")})`)
     .run(...siteCopyFields.map(([key]) => initialSiteCopy[key]));
+  db.prepare("UPDATE site_copy SET shop_kicker = ? WHERE id = 1 AND shop_kicker = ?")
+    .run("ESPORTS GEAR", "ESPORTS SRLS gear shop");
+  db.prepare("UPDATE site_copy SET blog_kicker = ? WHERE id = 1 AND blog_kicker = ?")
+    .run("ESPORTS GEAR / INSIGHTS", "ESPORTS SRLS / INSIGHTS");
+  db.prepare("UPDATE site_copy SET newsletter_description = ? WHERE id = 1 AND newsletter_description = ?")
+    .run("Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS GEAR.", "Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS SRLS.");
+  db.prepare("UPDATE site_copy SET footer_note = ? WHERE id = 1 AND footer_note = ?")
+    .run("Il tuo setup. Il tuo game.", "Gear up. Play your game.");
 
   if (db.prepare("SELECT COUNT(*) AS count FROM products").get().count === 0) {
     const insert = db.prepare("INSERT INTO products (name, detail, category, price_cents, tag, image_url, alt_text, description, images_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
@@ -2150,7 +2160,7 @@ function createAppServer(options = {}) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(product.name)} | ESPORTS SRLS</title>
+  <title>${escapeHtml(product.name)} | ESPORTS GEAR</title>
   <meta name="description" content="${escapeHtml(product.description.slice(0, 160))}">
   <link rel="canonical" href="${escapeHtml(productUrl)}">
   <meta property="og:type" content="product">
@@ -2196,7 +2206,7 @@ function createAppServer(options = {}) {
 <body>
   <main class="page">
     <header class="topbar">
-      <a class="brand" href="/">ESPORTS SRLS</a>
+      <a class="brand" href="/">ESPORTS GEAR</a>
       <a class="back" href="/#collezione">← Torna ai prodotti</a>
     </header>
     <article class="product">
