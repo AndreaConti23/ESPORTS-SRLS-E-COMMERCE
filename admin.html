@@ -294,12 +294,19 @@
         </section>
 
         <section id="community-panel" hidden>
-          <div class="panel-heading"><div><h2>Community</h2><p>Modifica il testo e il collegamento Discord del sito.</p></div></div>
+          <div class="panel-heading"><div><h2>Community</h2><p>Modifica i contenuti Community e il secondo banner della home.</p></div></div>
           <form class="card" id="community-form">
             <div class="field"><label for="community-kicker">Sottotitolo</label><input id="community-kicker" maxlength="120" required></div>
             <div class="field"><label for="community-headline">Titolo</label><input id="community-headline" maxlength="180" required></div>
             <div class="field"><label for="community-body">Descrizione</label><textarea id="community-body" maxlength="1200" required></textarea></div>
             <div class="field"><label for="community-discord">Link invito Discord</label><input id="community-discord" type="url" required></div>
+            <h3>Secondo banner</h3>
+            <div class="field check-row"><input id="community-banner-enabled" type="checkbox"><label for="community-banner-enabled">Mostra il secondo banner Community</label></div>
+            <div class="field"><label for="community-banner-image">URL immagine</label><input id="community-banner-image" type="text" maxlength="2000" placeholder="https://... oppure /uploads/..."></div>
+            <div class="field"><label for="community-banner-headline">Titolo banner</label><input id="community-banner-headline" maxlength="180"></div>
+            <div class="field"><label for="community-banner-body">Testo banner</label><textarea id="community-banner-body" maxlength="1200"></textarea></div>
+            <div class="field"><label for="community-banner-button-text">Testo pulsante</label><input id="community-banner-button-text" maxlength="80"></div>
+            <div class="field"><label for="community-banner-button-url">Link pulsante</label><input id="community-banner-button-url" type="text" maxlength="1000" placeholder="https://... oppure /pagina"></div>
             <button class="button" type="submit">Salva contenuti</button>
           </form>
         </section>
@@ -613,6 +620,12 @@
       document.getElementById("community-headline").value = community.headline;
       document.getElementById("community-body").value = community.body;
       document.getElementById("community-discord").value = community.discordUrl;
+      document.getElementById("community-banner-enabled").checked = community.bannerEnabled;
+      document.getElementById("community-banner-image").value = community.bannerImageUrl;
+      document.getElementById("community-banner-headline").value = community.bannerHeadline;
+      document.getElementById("community-banner-body").value = community.bannerBody;
+      document.getElementById("community-banner-button-text").value = community.bannerButtonText;
+      document.getElementById("community-banner-button-url").value = community.bannerButtonUrl;
     }
 
     async function loadOrders() {
@@ -1288,7 +1301,13 @@
         kicker: document.getElementById("community-kicker").value,
         headline: document.getElementById("community-headline").value,
         body: document.getElementById("community-body").value,
-        discordUrl: document.getElementById("community-discord").value
+        discordUrl: document.getElementById("community-discord").value,
+        bannerEnabled: document.getElementById("community-banner-enabled").checked,
+        bannerImageUrl: document.getElementById("community-banner-image").value,
+        bannerHeadline: document.getElementById("community-banner-headline").value,
+        bannerBody: document.getElementById("community-banner-body").value,
+        bannerButtonText: document.getElementById("community-banner-button-text").value,
+        bannerButtonUrl: document.getElementById("community-banner-button-url").value
       };
       try {
         await request("/api/admin/community", { method: "PUT", body: JSON.stringify(community) });

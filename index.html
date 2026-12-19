@@ -255,6 +255,12 @@
     .editorial-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 70px 12%; }
     .editorial-copy h2 { max-width: 420px; margin: 0; font-family: var(--sans); font-size: clamp(38px, 5vw, 60px); font-weight: 800; line-height: 1.05; letter-spacing: -.055em; text-transform: uppercase; }
     .editorial-copy p { max-width: 340px; margin: 21px 0 27px; color: #aeb4bb; font-size: 13px; line-height: 1.8; }
+    .community-banner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .9fr); min-height: 330px; background: #13181e; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .community-banner[hidden] { display: none; }
+    .community-banner-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 56px 10%; }
+    .community-banner-copy h2 { margin: 0 0 14px; font-size: clamp(28px, 3.5vw, 42px); line-height: 1.05; letter-spacing: -.04em; text-transform: uppercase; }
+    .community-banner-copy p { margin: 0 0 22px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .community-banner-image { width: 100%; height: 100%; min-height: 330px; object-fit: cover; }
 
     .blog { padding: 90px 7%; }
     .blog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 32px; }
@@ -392,6 +398,9 @@
       .editorial { grid-template-columns: 1fr; }
       .editorial-image { min-height: 350px; }
       .editorial-copy { padding: 55px 9%; }
+      .community-banner { grid-template-columns: 1fr; }
+      .community-banner-image { grid-row: 1; min-height: 240px; max-height: 360px; }
+      .community-banner-copy { padding: 42px 8%; }
       .blog { padding: 65px 16px; }
       .blog-grid { grid-template-columns: 1fr; gap: 16px; }
       .blog-content { padding: 17px; }
@@ -495,6 +504,15 @@
         <p>Dalla collaborazione tra ESPORTS SRLS e NOXUS ESPORTS nasce uno spazio dedicato alla community Noxus: un luogo per condividere la passione per gli e-sports, incontrarsi e crescere insieme, dentro e fuori dal match.</p>
         <a class="button" id="community-cta" href="https://discord.gg/Nt8kT285P3" target="_blank" rel="noopener noreferrer">Unisciti su Discord</a>
       </div>
+    </section>
+
+    <section class="community-banner" id="community-banner" aria-labelledby="community-banner-title" hidden>
+      <div class="community-banner-copy">
+        <h2 id="community-banner-title"></h2>
+        <p id="community-banner-body"></p>
+        <a class="button" id="community-banner-button" href="#storia"></a>
+      </div>
+      <img class="community-banner-image" id="community-banner-image" alt="" loading="lazy">
     </section>
 
     <section class="blog" id="blog" aria-labelledby="blog-title">
@@ -843,6 +861,25 @@
       document.querySelector(".editorial-copy > p:not(.eyebrow)").textContent = community.body;
       const discordLink = document.querySelector(".editorial-copy .button");
       discordLink.href = community.discordUrl;
+      const banner = document.getElementById("community-banner");
+      banner.hidden = !community.bannerEnabled;
+      if (community.bannerEnabled) {
+        const bannerImage = document.getElementById("community-banner-image");
+        bannerImage.src = community.bannerImageUrl;
+        bannerImage.alt = community.bannerHeadline;
+        document.getElementById("community-banner-title").textContent = community.bannerHeadline;
+        document.getElementById("community-banner-body").textContent = community.bannerBody;
+        const bannerButton = document.getElementById("community-banner-button");
+        bannerButton.textContent = community.bannerButtonText;
+        bannerButton.href = community.bannerButtonUrl;
+        if (/^https:\/\//i.test(community.bannerButtonUrl)) {
+          bannerButton.target = "_blank";
+          bannerButton.rel = "noopener noreferrer";
+        } else {
+          bannerButton.removeAttribute("target");
+          bannerButton.removeAttribute("rel");
+        }
+      }
     }
 
     function renderSiteCopy(copy) {

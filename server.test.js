@@ -104,6 +104,8 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.match(adminHtml, /id="site-copy-form"/);
   assert.match(adminHtml, /id="admin-user-form"/);
   assert.match(adminHtml, /id="admin-username"/);
+  assert.match(adminHtml, /id="community-banner-enabled"/);
+  assert.match(adminHtml, /id="community-banner-image"/);
   const unauthenticatedUpload = await jsonRequest("/api/admin/product-images", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -588,11 +590,34 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
     kicker: "Community aggiornata",
     headline: "Nuovo titolo",
     body: "Nuova descrizione.",
-    discordUrl: "https://discord.gg/Nt8kT285P3"
+    discordUrl: "https://discord.gg/Nt8kT285P3",
+    bannerEnabled: true,
+    bannerImageUrl: "https://example.com/community-banner.jpg",
+    bannerHeadline: "Secondo banner",
+    bannerBody: "Testo banner modificabile.",
+    bannerButtonText: "Scopri di più",
+    bannerButtonUrl: "https://example.com/community"
   }));
   assert.equal(communityUpdate.response.status, 200);
   const updatedPublicData = await jsonRequest("/api/public");
   assert.equal(updatedPublicData.body.community.kicker, "Community aggiornata");
+  assert.equal(updatedPublicData.body.community.bannerEnabled, true);
+  assert.equal(updatedPublicData.body.community.bannerHeadline, "Secondo banner");
+  assert.equal(updatedPublicData.body.community.bannerButtonUrl, "https://example.com/community");
+
+  const invalidCommunityBanner = await jsonRequest("/api/admin/community", adminOptions("PUT", {
+    kicker: "Community aggiornata",
+    headline: "Nuovo titolo",
+    body: "Nuova descrizione.",
+    discordUrl: "https://discord.gg/Nt8kT285P3",
+    bannerEnabled: true,
+    bannerImageUrl: "javascript:alert(1)",
+    bannerHeadline: "Secondo banner",
+    bannerBody: "Testo banner.",
+    bannerButtonText: "Apri",
+    bannerButtonUrl: "javascript:alert(1)"
+  }));
+  assert.equal(invalidCommunityBanner.response.status, 400);
 
   const monitoringData = {
     columns: [{ id: "column-date", name: "Data" }, { id: "column-notes", name: "Note" }],

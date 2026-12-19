@@ -290,6 +290,12 @@ function createDatabase(dbPath) {
   ensureColumn("orders", "tracking_carrier", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("orders", "tracking_number", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("orders", "paid_at", "TEXT");
+  ensureColumn("community", "banner_image_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("community", "banner_headline", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("community", "banner_body", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("community", "banner_button_text", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("community", "banner_button_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("community", "banner_enabled", "INTEGER NOT NULL DEFAULT 0");
   db.prepare("UPDATE orders SET paid_at = created_at WHERE paid_at IS NULL AND status IN ('Pagato', 'In preparazione', 'Spedito')").run();
   db.prepare("INSERT OR IGNORE INTO store_settings (id, free_shipping_threshold_cents, promo_banner_enabled, promo_banner_text) VALUES (1, 9900, 1, ?)")
     .run("Spedizione gratuita da 99€ · Gear pronto per il prossimo match");
@@ -1223,7 +1229,8 @@ function createAppServer(options = {}) {
     if (pathname === "/api/public" && method === "GET") {
       const products = db.prepare("SELECT * FROM products ORDER BY id").all().map(publicProduct);
       const posts = db.prepare("SELECT * FROM posts WHERE published = 1 ORDER BY published_at DESC, id DESC").all().map(publicPost);
-      const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl FROM community WHERE id = 1").get();
+      const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl, banner_image_url AS bannerImageUrl, banner_headline AS bannerHeadline, banner_body AS bannerBody, banner_button_text AS bannerButtonText, banner_button_url AS bannerButtonUrl, banner_enabled AS bannerEnabled FROM community WHERE id = 1").get();
+      community.bannerEnabled = Boolean(community.bannerEnabled);
       const settings = publicStoreSettings(db.prepare("SELECT * FROM store_settings WHERE id = 1").get());
       const siteCopy = publicSiteCopy(db.prepare("SELECT * FROM site_copy WHERE id = 1").get());
       sendJson(res, 200, { products, posts, community, settings, siteCopy });
@@ -1658,7 +1665,8 @@ function createAppServer(options = {}) {
 
     if (pathname === "/api/admin/community" && method === "GET") {
       requireAdmin(req, "community");
-      const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl FROM community WHERE id = 1").get();
+      const community = db.prepare("SELECT kicker, headline, body, discord_url AS discordUrl, banner_image_url AS bannerImageUrl, banner_headline AS bannerHeadline, banner_body AS bannerBody, banner_button_text AS bannerButtonText, banner_button_url AS bannerButtonUrl, banner_enabled AS bannerEnabled FROM community WHERE id = 1").get();
+      community.bannerEnabled = Boolean(community.bannerEnabled);
       sendJson(res, 200, community);
       return;
     }
@@ -1669,6 +1677,27 @@ function createAppServer(options = {}) {
       const headline = requireText(body.headline, "Titolo community", 180);
       const text = requireText(body.body, "Descrizione community", 1200);
       const discordUrl = requireText(body.discordUrl, "Link Discord", 300);
+      const bannerImageUrl = typeof body.bannerImageUrl === "string" ? body.bannerImageUrl.trim() : "";
+      const bannerHeadline = typeof body.bannerHeadline === "string" ? body.bannerHeadline.trim() : "";
+      const bannerBody = typeof body.bannerBody === "string" ? body.bannerBody.trim() : "";
+      const bannerButtonText = typeof body.bannerButtonText === "string" ? body.bannerButtonText.trim() : "";
+      const bannerButtonUrl = typeof body.bannerButtonUrl === "string" ? body.bannerButtonUrl.trim() : "";
+      const bannerEnabled = Boolean(body.bannerEnabled);
+      if (bannerImageUrl && !(validImageUrl(bannerImageUrl) || /^\/uploads\/[a-zA-Z0-9._/-]+$/.test(bannerImageUrl))) {
+        throw new HttpError(400, "Immagine del banner non valida: usa un URL HTTP/HTTPS o un percorso /uploads.");
+      }
+      if (bannerEnabled) {
+        if (!bannerImageUrl) throw new HttpError(400, "Inserisci l'immagine del secondo banner.");
+        requireText(bannerHeadline, "Titolo secondo banner", 180);
+        requireText(bannerBody, "Testo secondo banner", 1200);
+        requireText(bannerButtonText, "Testo pulsante secondo banner", 80);
+        if (!((bannerButtonUrl.startsWith("/") && !bannerButtonUrl.startsWith("//")) || bannerButtonUrl.startsWith("#"))) {
+          let parsedBannerUrl;
+          try { parsedBannerUrl = new URL(bannerButtonUrl); }
+          catch { throw new HttpError(400, "Link del secondo banner non valido."); }
+          if (parsedBannerUrl.protocol !== "https:") throw new HttpError(400, "Il link del secondo banner deve usare HTTPS.");
+        }
+      }
       let parsedDiscord;
       try {
         parsedDiscord = new URL(discordUrl);
@@ -1678,8 +1707,8 @@ function createAppServer(options = {}) {
       if (parsedDiscord.protocol !== "https:" || !["discord.gg", "discord.com"].includes(parsedDiscord.hostname)) {
         throw new HttpError(400, "Il link deve puntare a discord.gg o discord.com.");
       }
-      db.prepare("UPDATE community SET kicker = ?, headline = ?, body = ?, discord_url = ? WHERE id = 1")
-        .run(kicker, headline, text, discordUrl);
+      db.prepare("UPDATE community SET kicker = ?, headline = ?, body = ?, discord_url = ?, banner_image_url = ?, banner_headline = ?, banner_body = ?, banner_button_text = ?, banner_button_url = ?, banner_enabled = ? WHERE id = 1")
+        .run(kicker, headline, text, discordUrl, bannerImageUrl, bannerHeadline, bannerBody, bannerButtonText, bannerButtonUrl, Number(bannerEnabled));
       sendJson(res, 200, { ok: true });
       return;
     }
