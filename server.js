@@ -4,6 +4,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const nodemailer = require("nodemailer");
+const PDFDocument = require("pdfkit");
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -812,6 +813,77 @@ function createAppServer(options = {}) {
     return { columns, rows };
   }
 
+  async function createMonitoringPdf(state) {
+    return await new Promise((resolve, reject) => {
+      const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 36, bufferPages: true });
+      const chunks = [];
+      doc.on("data", chunk => chunks.push(chunk));
+      doc.on("end", () => resolve(Buffer.concat(chunks)));
+      doc.on("error", reject);
+
+      const pageWidth = doc.page.width - 72;
+      const numberWidth = 28;
+      const columnWidth = state.columns.length
+        ? (pageWidth - numberWidth) / state.columns.length
+        : pageWidth - numberWidth;
+
+      const drawHeader = () => {
+        doc.font("Helvetica-Bold").fontSize(16).fillColor("#111111")
+          .text("Monitoraggio ESPORTS SRLS", 36, doc.y, { width: pageWidth });
+        doc.moveDown(0.35);
+        doc.font("Helvetica").fontSize(8).fillColor("#666666")
+          .text(`Generato il ${new Date().toLocaleString("it-IT")}`, 36, doc.y, { width: pageWidth });
+        doc.moveDown(0.8);
+
+        const headerY = doc.y;
+        let x = 36;
+        doc.rect(x, headerY, numberWidth, 34).fillAndStroke("#ededed", "#777777");
+        doc.fillColor("#111111").font("Helvetica-Bold").fontSize(8).text("#", x + 4, headerY + 12, { width: numberWidth - 8, align: "center" });
+        x += numberWidth;
+        for (const column of state.columns) {
+          doc.rect(x, headerY, columnWidth, 34).fillAndStroke("#ededed", "#777777");
+          doc.fillColor("#111111").font("Helvetica-Bold").fontSize(8)
+            .text(column.name, x + 4, headerY + 5, { width: columnWidth - 8, height: 24, ellipsis: true });
+          x += columnWidth;
+        }
+        doc.y = headerY + 34;
+      };
+
+      drawHeader();
+      doc.font("Helvetica").fontSize(7).fillColor("#111111");
+
+      state.rows.forEach((row, index) => {
+        const rowValues = state.columns.map(column => row.cells[column.id] || "");
+        const rowHeight = Math.max(
+          26,
+          ...rowValues.map(value => doc.heightOfString(value, { width: columnWidth - 8 }))
+            .concat(18)
+        ) + 10;
+        if (doc.y + rowHeight > doc.page.height - 36) {
+          doc.addPage();
+          drawHeader();
+          doc.font("Helvetica").fontSize(7).fillColor("#111111");
+        }
+
+        const rowY = doc.y;
+        let x = 36;
+        doc.rect(x, rowY, numberWidth, rowHeight).fillAndStroke("#ffffff", "#777777");
+        doc.fillColor("#111111").font("Helvetica").fontSize(7).text(String(index + 1), x + 4, rowY + 7, { width: numberWidth - 8, align: "center" });
+        x += numberWidth;
+
+        state.columns.forEach((column, columnIndex) => {
+          doc.rect(x, rowY, columnWidth, rowHeight).fillAndStroke("#ffffff", "#777777");
+          doc.fillColor("#111111").font("Helvetica").fontSize(7)
+            .text(rowValues[columnIndex], x + 4, rowY + 5, { width: columnWidth - 8, height: rowHeight - 10, ellipsis: true });
+          x += columnWidth;
+        });
+        doc.y = rowY + rowHeight;
+      });
+
+      doc.end();
+    });
+  }
+
   function getAdminCollection(req, res, table, permission) {
     requireAdmin(req, permission);
     const rows = table === "products"
@@ -1505,6 +1577,19 @@ function createAppServer(options = {}) {
       db.prepare("UPDATE monitoring SET columns_json = ?, rows_json = ?, updated_at = ? WHERE id = 1")
         .run(JSON.stringify(state.columns), JSON.stringify(state.rows), updatedAt);
       sendJson(res, 200, { ok: true, updatedAt });
+      return;
+    }
+    if (pathname === "/api/admin/monitoring/pdf" && method === "POST") {
+      requireAdmin(req, "monitoring");
+      const state = monitoringInput(await readJson(req));
+      const pdf = await createMonitoringPdf(state);
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'attachment; filename="monitoraggio-esports.pdf"',
+        "Content-Length": pdf.length,
+        "Cache-Control": "no-store"
+      });
+      res.end(pdf);
       return;
     }
 

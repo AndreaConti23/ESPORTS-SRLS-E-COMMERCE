@@ -97,7 +97,7 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   const adminHtml = await adminPage.text();
   assert.match(adminHtml, /id="monitoring-panel"/);
   assert.match(adminHtml, /id="monitoring-export-pdf"/);
-  assert.match(adminHtml, /function exportMonitoringPdf\(\)/);
+  assert.match(adminHtml, /async function exportMonitoringPdf\(\)/);
   assert.match(adminHtml, /id="product-image-files" type="file"[^>]*multiple/);
   assert.match(adminHtml, /id="product-image-preview"/);
   assert.match(adminHtml, /id="site-copy-form"/);
@@ -216,6 +216,12 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.equal(unauthenticated.response.status, 401);
   const unauthenticatedMonitoring = await jsonRequest("/api/admin/monitoring");
   assert.equal(unauthenticatedMonitoring.response.status, 401);
+  const unauthenticatedMonitoringPdf = await jsonRequest("/api/admin/monitoring/pdf", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ columns: [{ id: "column-test", name: "Test" }], rows: [] })
+  });
+  assert.equal(unauthenticatedMonitoringPdf.response.status, 401);
   const unauthenticatedSiteCopy = await jsonRequest("/api/admin/site-copy");
   assert.equal(unauthenticatedSiteCopy.response.status, 401);
   const unauthenticatedUsers = await jsonRequest("/api/admin/users");
@@ -589,6 +595,13 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.deepEqual(savedMonitoring.body.columns, monitoringData.columns);
   assert.deepEqual(savedMonitoring.body.rows, monitoringData.rows);
   assert.ok(savedMonitoring.body.updatedAt);
+  const monitoringPdf = await fetch(`${baseUrl}/api/admin/monitoring/pdf`, adminOptions("POST", monitoringData));
+  assert.equal(monitoringPdf.status, 200);
+  assert.equal(monitoringPdf.headers.get("content-type"), "application/pdf");
+  assert.match(monitoringPdf.headers.get("content-disposition"), /monitoraggio-esports\.pdf/);
+  const pdfBytes = Buffer.from(await monitoringPdf.arrayBuffer());
+  assert.ok(pdfBytes.length > 100);
+  assert.equal(pdfBytes.subarray(0, 4).toString("ascii"), "%PDF");
 
   const invalidMonitoring = await jsonRequest("/api/admin/monitoring", adminOptions("PUT", {
     columns: [{ id: "duplicate", name: "Una" }, { id: "duplicate", name: "Due" }],
