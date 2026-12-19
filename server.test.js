@@ -98,6 +98,7 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.match(adminHtml, /id="monitoring-panel"/);
   assert.match(adminHtml, /id="monitoring-export-pdf"/);
   assert.match(adminHtml, /async function exportMonitoringPdf\(\)/);
+  assert.match(adminHtml, /"X-CSRF-Token": csrfToken/);
   assert.match(adminHtml, /id="product-image-files" type="file"[^>]*multiple/);
   assert.match(adminHtml, /id="product-image-preview"/);
   assert.match(adminHtml, /id="site-copy-form"/);
