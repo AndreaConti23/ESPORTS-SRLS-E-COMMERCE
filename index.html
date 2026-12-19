@@ -316,6 +316,7 @@
     .icon-button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: transparent; font-size: 20px; cursor: pointer; }
     .cart-items { flex: 1; min-height: 0; overflow-y: auto; }
     .cart-empty { margin: 24px 0; padding: 25px 20px; border: 1px dashed var(--line); color: var(--muted); font-size: 13px; line-height: 1.6; text-align: center; }
+    .cart-notice { margin: 12px 0; color: #ffb3b3; font-size: 13px; line-height: 1.5; }
     .cart-empty strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 15px; }
     .cart-item { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); }
     .cart-item img { width: 88px; height: 104px; object-fit: cover; background: #11161b; }
@@ -609,6 +610,7 @@
       </div>
       <button class="icon-button" id="close-cart" type="button" aria-label="Chiudi il carrello">×</button>
     </div>
+    <p class="cart-notice" id="cart-notice" role="status" hidden></p>
     <div class="cart-items" id="cart-items"></div>
     <div class="cart-bottom">
       <div class="subtotal"><span>Subtotale</span><span id="cart-subtotal">0,00 €</span></div>
@@ -674,7 +676,7 @@
         communityKicker:"Più di una semplice community", communityTitle:"Il prossimo livello si gioca insieme.", communityBody:"Dalla collaborazione tra ESPORTS SRLS e NOXUS ESPORTS nasce uno spazio dedicato alla community Noxus: un luogo per condividere la passione per gli e-sports, incontrarsi e crescere insieme, dentro e fuori dal match.", communityCta:"Unisciti su Discord",
         blogKicker:"ESPORTS GEAR / INSIGHTS", blogTitle:"Dentro il game.", blogDescription:"Guide, setup e storie dalla scena e-sports: idee pratiche per giocare al tuo meglio.", readPreview:"Leggi l'anteprima ↗", readArticle:"Leggi l'articolo ↗",
         newsletterKicker:"Drop, novità e community", newsletterTitle:"Entra nel team.", newsletterDescription:"Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS GEAR.", newsletterEmail:"La tua email", subscribe:"Iscriviti ↗",
-        cartTitle:"Il tuo carrello", cartEmpty:"Il tuo carrello è ancora vuoto. C'è un pezzo che ti aspetta.", subtotal:"Subtotale", shipping:"Spedizione stimata", freeShipping:"Gratuita", checkout:"Procedi al checkout", stripe:"Pagamenti sicuri gestiti da Stripe",
+        cartTitle:"Il tuo carrello", cartEmpty:"Il tuo carrello è ancora vuoto. C'è un pezzo che ti aspetta.", cartUpdated:"Alcuni articoli non più disponibili sono stati rimossi dal carrello. Controlla il tuo ordine.", subtotal:"Subtotale", shipping:"Spedizione stimata", freeShipping:"Gratuita", checkout:"Procedi al checkout", stripe:"Pagamenti sicuri gestiti da Stripe",
         orderTitle:"Completa l'ordine", orderIntro:"Inserisci i dati di contatto e consegna. Il pagamento sicuro verrà completato su Stripe.", recipient:"Dati del destinatario", shippingAddress:"Indirizzo di consegna", promotion:"Promozione", firstName:"Nome", lastName:"Cognome", emailConfirm:"Email per conferma e aggiornamenti", street:"Via o piazza", house:"Numero civico / interno", postal:"CAP", city:"Città", province:"Provincia / regione", country:"Paese", coupon:"Codice sconto (facoltativo)", cancel:"Annulla", pay:"Vai al pagamento",
         remove:"Rimuovi", reduceQty:"Riduci quantità", increaseQty:"Aumenta quantità", quantity:"Quantità", article:"articolo", articles:"articoli", perEach:"cad.", shippedFree:"Spedizione gratuita.", added:"Aggiunto al carrello", unavailable:"Quantità disponibile esaurita"
       },
@@ -685,7 +687,7 @@
         communityKicker:"More than a community", communityTitle:"The next level is played together.", communityBody:"Born from the partnership between ESPORTS SRLS and NOXUS ESPORTS, this is a space dedicated to the Noxus community: share your passion for esports and grow together on and off the match.", communityCta:"Join on Discord",
         blogKicker:"ESPORTS GEAR / INSIGHTS", blogTitle:"Inside the game.", blogDescription:"Guides, setups and stories from the esports scene: practical ideas to help you play better.", readPreview:"Read preview ↗", readArticle:"Read article ↗",
         newsletterKicker:"Drops, news and community", newsletterTitle:"Join the team.", newsletterDescription:"Receive updates about new drops and ESPORTS GEAR news.", newsletterEmail:"Your email", subscribe:"Subscribe ↗",
-        cartTitle:"Your cart", cartEmpty:"Your cart is still empty. There's a piece waiting for you.", subtotal:"Subtotal", shipping:"Estimated shipping", freeShipping:"Free", checkout:"Proceed to checkout", stripe:"Secure payments powered by Stripe",
+        cartTitle:"Your cart", cartEmpty:"Your cart is still empty. There's a piece waiting for you.", cartUpdated:"Some items that are no longer available were removed from your cart. Please review your order.", subtotal:"Subtotal", shipping:"Estimated shipping", freeShipping:"Free", checkout:"Proceed to checkout", stripe:"Secure payments powered by Stripe",
         orderTitle:"Complete your order", orderIntro:"Enter contact and delivery details. Secure payment will be completed on Stripe.", recipient:"Recipient details", shippingAddress:"Delivery address", promotion:"Promotion", firstName:"First name", lastName:"Last name", emailConfirm:"Email for confirmation and updates", street:"Street", house:"House / apartment number", postal:"Postal code", city:"City", province:"State / region", country:"Country", coupon:"Discount code (optional)", cancel:"Cancel", pay:"Go to payment",
         remove:"Remove", reduceQty:"Decrease quantity", increaseQty:"Increase quantity", quantity:"Quantity", article:"item", articles:"items", perEach:"each", shippedFree:"Free shipping.", added:"Added to cart", unavailable:"Available quantity is sold out"
       },
@@ -696,7 +698,7 @@
         communityKicker:"Plus qu'une communauté",communityTitle:"Le prochain niveau se joue ensemble.",communityBody:"Née de la collaboration entre ESPORTS SRLS et NOXUS ESPORTS, cet espace est dédié à la communauté Noxus : partagez la passion esports et grandissez ensemble.",communityCta:"Rejoindre Discord",
         blogKicker:"ESPORTS GEAR / INSIGHTS", blogTitle:"Dans le jeu.", blogDescription:"Guides, setups et histoires esports : des idées pratiques pour mieux jouer.", readPreview:"Lire l'aperçu ↗", readArticle:"Lire l'article ↗",
         newsletterKicker:"Drops, nouveautés et communauté",newsletterTitle:"Rejoignez l'équipe.",newsletterDescription:"Recevez les nouveautés ESPORTS GEAR.",newsletterEmail:"Votre e-mail",subscribe:"S'inscrire ↗",
-        cartTitle:"Votre panier",cartEmpty:"Votre panier est vide.",subtotal:"Sous-total",shipping:"Livraison estimée",freeShipping:"Gratuite",checkout:"Passer à la caisse",stripe:"Paiements sécurisés par Stripe",
+        cartTitle:"Votre panier",cartEmpty:"Votre panier est vide.",cartUpdated:"Des articles qui ne sont plus disponibles ont été retirés de votre panier. Vérifiez votre commande.",subtotal:"Sous-total",shipping:"Livraison estimée",freeShipping:"Gratuite",checkout:"Passer à la caisse",stripe:"Paiements sécurisés par Stripe",
         orderTitle:"Finaliser la commande",orderIntro:"Saisissez vos coordonnées et votre adresse de livraison.",recipient:"Destinataire",shippingAddress:"Adresse de livraison",promotion:"Promotion",firstName:"Prénom",lastName:"Nom",emailConfirm:"E-mail de confirmation",street:"Rue",house:"Numéro / appartement",postal:"Code postal",city:"Ville",province:"Province / région",country:"Pays",coupon:"Code promo (facultatif)",cancel:"Annuler",pay:"Continuer le paiement",
         remove:"Retirer",reduceQty:"Diminuer",increaseQty:"Augmenter",quantity:"Quantité",article:"article",articles:"articles",perEach:"ch.",shippedFree:"Livraison gratuite.",added:"Ajouté au panier",unavailable:"Quantité disponible épuisée"
       },
@@ -707,7 +709,7 @@
         communityKicker:"Mehr als eine Community",communityTitle:"Das nächste Level spielen wir gemeinsam.",communityBody:"Aus der Zusammenarbeit von ESPORTS SRLS und NOXUS ESPORTS entsteht ein Raum für die Noxus Community.",communityCta:"Discord beitreten",
         blogKicker:"ESPORTS GEAR / INSIGHTS",blogTitle:"Im Spiel.",blogDescription:"Guides, Setups und Geschichten aus der Esports-Szene.",readPreview:"Vorschau lesen ↗",readArticle:"Artikel lesen ↗",
         newsletterKicker:"Drops, Neuheiten und Community",newsletterTitle:"Werde Teil des Teams.",newsletterDescription:"Erhalte Neuigkeiten zu Drops und ESPORTS GEAR.",newsletterEmail:"Deine E-Mail",subscribe:"Anmelden ↗",
-        cartTitle:"Dein Warenkorb",cartEmpty:"Dein Warenkorb ist noch leer.",subtotal:"Zwischensumme",shipping:"Geschätzter Versand",freeShipping:"Kostenlos",checkout:"Zur Kasse",stripe:"Sichere Zahlungen über Stripe",
+        cartTitle:"Dein Warenkorb",cartEmpty:"Dein Warenkorb ist noch leer.",cartUpdated:"Nicht mehr verfügbare Artikel wurden aus deinem Warenkorb entfernt. Bitte überprüfe deine Bestellung.",subtotal:"Zwischensumme",shipping:"Geschätzter Versand",freeShipping:"Kostenlos",checkout:"Zur Kasse",stripe:"Sichere Zahlungen über Stripe",
         orderTitle:"Bestellung abschließen",orderIntro:"Gib Kontaktdaten und Lieferadresse ein.",recipient:"Empfängerdaten",shippingAddress:"Lieferadresse",promotion:"Aktion",firstName:"Vorname",lastName:"Nachname",emailConfirm:"E-Mail für Bestätigung und Updates",street:"Straße",house:"Haus- / Wohnungsnummer",postal:"Postleitzahl",city:"Stadt",province:"Bundesland / Region",country:"Land",coupon:"Rabattcode (optional)",cancel:"Abbrechen",pay:"Zur Zahlung",
         remove:"Entfernen",reduceQty:"Menge reduzieren",increaseQty:"Menge erhöhen",quantity:"Menge",article:"Artikel",articles:"Artikel",perEach:"Stück",shippedFree:"Kostenloser Versand.",added:"Zum Warenkorb hinzugefügt",unavailable:"Verfügbare Menge ist ausverkauft"
       },
@@ -718,7 +720,7 @@
         communityKicker:"Más que una comunidad",communityTitle:"El próximo nivel se juega juntos.",communityBody:"Nacido de la colaboración entre ESPORTS SRLS y NOXUS ESPORTS, este espacio está dedicado a la comunidad Noxus.",communityCta:"Únete en Discord",
         blogKicker:"ESPORTS GEAR / INSIGHTS",blogTitle:"Dentro del juego.",blogDescription:"Guías, setups e historias del mundo esports.",readPreview:"Leer avance ↗",readArticle:"Leer artículo ↗",
         newsletterKicker:"Drops, novedades y comunidad",newsletterTitle:"Únete al equipo.",newsletterDescription:"Recibe novedades y lanzamientos de ESPORTS GEAR.",newsletterEmail:"Tu correo",subscribe:"Suscribirse ↗",
-        cartTitle:"Tu carrito",cartEmpty:"Tu carrito todavía está vacío.",subtotal:"Subtotal",shipping:"Envío estimado",freeShipping:"Gratis",checkout:"Proceder al pago",stripe:"Pagos seguros gestionados por Stripe",
+        cartTitle:"Tu carrito",cartEmpty:"Tu carrito todavía está vacío.",cartUpdated:"Se han eliminado del carrito algunos artículos que ya no están disponibles. Revisa tu pedido.",subtotal:"Subtotal",shipping:"Envío estimado",freeShipping:"Gratis",checkout:"Proceder al pago",stripe:"Pagos seguros gestionados por Stripe",
         orderTitle:"Completa el pedido",orderIntro:"Introduce los datos de contacto y entrega.",recipient:"Datos del destinatario",shippingAddress:"Dirección de entrega",promotion:"Promoción",firstName:"Nombre",lastName:"Apellido",emailConfirm:"Correo para confirmación y novedades",street:"Calle",house:"Número / interior",postal:"Código postal",city:"Ciudad",province:"Provincia / región",country:"País",coupon:"Código de descuento (opcional)",cancel:"Cancelar",pay:"Ir al pago",
         remove:"Eliminar",reduceQty:"Reducir cantidad",increaseQty:"Aumentar cantidad",quantity:"Cantidad",article:"artículo",articles:"artículos",perEach:"c/u",shippedFree:"Envío gratuito.",added:"Añadido al carrito",unavailable:"La cantidad disponible está agotada"
       },
@@ -729,7 +731,7 @@
         communityKicker:"Mais que uma comunidade",communityTitle:"O próximo nível se joga juntos.",communityBody:"Nascido da parceria entre ESPORTS SRLS e NOXUS ESPORTS, este é um espaço dedicado à comunidade Noxus.",communityCta:"Entrar no Discord",
         blogKicker:"ESPORTS GEAR / INSIGHTS",blogTitle:"Dentro do jogo.",blogDescription:"Guias, setups e histórias do cenário esports.",readPreview:"Ler prévia ↗",readArticle:"Ler artigo ↗",
         newsletterKicker:"Drops, novidades e comunidade",newsletterTitle:"Entre para o time.",newsletterDescription:"Receba novidades e lançamentos da ESPORTS GEAR.",newsletterEmail:"Seu e-mail",subscribe:"Inscrever-se ↗",
-        cartTitle:"Seu carrinho",cartEmpty:"Seu carrinho ainda está vazio.",subtotal:"Subtotal",shipping:"Frete estimado",freeShipping:"Grátis",checkout:"Ir para o pagamento",stripe:"Pagamentos seguros via Stripe",
+        cartTitle:"Seu carrinho",cartEmpty:"Seu carrinho ainda está vazio.",cartUpdated:"Alguns itens que não estão mais disponíveis foram removidos do carrinho. Confira seu pedido.",subtotal:"Subtotal",shipping:"Frete estimado",freeShipping:"Grátis",checkout:"Ir para o pagamento",stripe:"Pagamentos seguros via Stripe",
         orderTitle:"Complete o pedido",orderIntro:"Insira os dados de contato e entrega.",recipient:"Dados do destinatário",shippingAddress:"Endereço de entrega",promotion:"Promoção",firstName:"Nome",lastName:"Sobrenome",emailConfirm:"E-mail para confirmação e novidades",street:"Rua",house:"Número / complemento",postal:"CEP",city:"Cidade",province:"Estado / região",country:"País",coupon:"Código de desconto (opcional)",cancel:"Cancelar",pay:"Ir ao pagamento",
         remove:"Remover",reduceQty:"Diminuir quantidade",increaseQty:"Aumentar quantidade",quantity:"Quantidade",article:"item",articles:"itens",perEach:"cada",shippedFree:"Frete grátis.",added:"Adicionado ao carrinho",unavailable:"Quantidade disponível esgotada"
       }
@@ -748,6 +750,7 @@
     const orderDialog = document.getElementById("order-dialog");
     let activeCategory = "Tutti";
     let cart = {};
+    let cartUpdated = false;
     let storeSettings = { shippingFee: 0, freeShippingThreshold: 99, promoBannerEnabled: true, promoBannerText: "Spedizione gratuita da 99€ · Gear pronto per il prossimo match", contactEmail: "", contactPhone: "" };
     let siteCopy = { newsletterSuccess: "GG! Iscrizione simulata in questa demo." };
     let toastTimer;
@@ -987,6 +990,9 @@
       const shippingCents = thresholdCents > 0 && subtotalCents >= thresholdCents ? 0 : Math.round(storeSettings.shippingFee * 100);
       const text = translations[currentLanguage];
 
+      const notice = document.getElementById("cart-notice");
+      notice.hidden = !cartUpdated;
+      notice.textContent = cartUpdated ? text.cartUpdated : "";
       cartCount.textContent = count;
       cartItemCount.textContent = `${count} ${count === 1 ? text.article : text.articles}`;
       cartSubtotal.textContent = euro.format(subtotal);
@@ -1166,6 +1172,14 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || `Errore ${response.status}`);
         products = data.products;
+        const availableIds = new Set(products.map(product => String(product.id)));
+        for (const [id, quantity] of Object.entries(cart)) {
+          if (!availableIds.has(id) || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
+            delete cart[id];
+            cartUpdated = true;
+          }
+        }
+        if (cartUpdated) saveCart();
         if (data.settings) renderStoreSettings(data.settings);
         if (data.siteCopy) renderSiteCopy(data.siteCopy);
         renderFilters();
