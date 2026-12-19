@@ -223,6 +223,10 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
     body: JSON.stringify({ columns: [{ id: "column-test", name: "Test" }], rows: [] })
   });
   assert.equal(unauthenticatedMonitoringPdf.response.status, 401);
+  const unauthenticatedAccounting = await jsonRequest("/api/admin/accounting");
+  assert.equal(unauthenticatedAccounting.response.status, 401);
+  const unauthenticatedInvoices = await jsonRequest("/api/admin/invoices");
+  assert.equal(unauthenticatedInvoices.response.status, 401);
   const unauthenticatedSiteCopy = await jsonRequest("/api/admin/site-copy");
   assert.equal(unauthenticatedSiteCopy.response.status, 401);
   const unauthenticatedUsers = await jsonRequest("/api/admin/users");
@@ -617,4 +621,33 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
     rows: [{ id: "row-long", cells: { "column-text": "x".repeat(5001) } }]
   }));
   assert.equal(oversizedCell.response.status, 400);
+
+  const accountingEntry = await jsonRequest("/api/admin/accounting", adminOptions("POST", {
+    entryDate: "2026-12-19",
+    entryType: "costo",
+    category: "Forniture",
+    description: "Acquisto materiali",
+    supplier: "Fornitore test",
+    amount: 100,
+    vat: 22
+  }));
+  assert.equal(accountingEntry.response.status, 201);
+  const accountingList = await jsonRequest("/api/admin/accounting", adminOptions("GET"));
+  assert.equal(accountingList.response.status, 200);
+  assert.equal(accountingList.body.entries[0].description, "Acquisto materiali");
+
+  const invoiceCreate = await jsonRequest("/api/admin/invoices", adminOptions("POST", {
+    invoiceDate: "2026-12-19",
+    customerName: "Cliente Test",
+    customerEmail: "cliente@example.com",
+    customerAddress: "Via Test 1",
+    customerVat: "12345678901",
+    customerTaxCode: "RSSMRA80A01H501U",
+    items: [{ description: "Prodotto test", quantity: 2, unitPrice: 50 }]
+  }));
+  assert.equal(invoiceCreate.response.status, 201);
+  assert.ok(invoiceCreate.body.invoiceNumber);
+  const invoicePdf = await fetch(`${baseUrl}/api/admin/invoices/${invoiceCreate.body.id}/pdf`, adminOptions("GET"));
+  assert.equal(invoicePdf.status, 200);
+  assert.equal(invoicePdf.headers.get("content-type"), "application/pdf");
 });

@@ -49,6 +49,7 @@ Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nel
 - Impostazioni di spedizione, contatti, banner promozionali e SEO della home.
 - Campi SEO per gli articoli, anteprima in admin e pagine articolo indicizzabili.
 - Sezione Monitoraggio con righe e colonne personalizzabili, salvataggio su SQLite ed esportazione CSV/PDF compatibili rispettivamente con Excel e file PDF scaricabile.
+- Contabilità interna con ricavi, costi, margine, movimenti inventario e fatture fiscali PDF con IVA 22%, intestazione ESPORTS SRLS e numerazione progressiva annuale.
 - Accesso al pannello con account personali e ruoli: Amministratore (tutto), Ordini (ordini e tracking) e Contenuti (prodotti, blog, community e testi del sito). Gli account si creano e disattivano dalla sezione Utenti; ogni password ha almeno 12 caratteri. Il titolare usa `admin` e la password `ESPORTS_ADMIN_PASSWORD`.
 - Visite totali persistenti e sessioni attive aggiornate nella dashboard ogni 5 secondi.
 - Gli articoli pubblicati, il catalogo e i contenuti community vengono letti dal sito dal database.

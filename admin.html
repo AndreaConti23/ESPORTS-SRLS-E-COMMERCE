@@ -199,6 +199,7 @@
         <button type="button" data-section="coupons">Promozioni</button>
         <button type="button" data-section="settings">Impostazioni</button>
         <button type="button" data-section="monitoring">Monitoraggio</button>
+        <button type="button" data-section="accounting">Contabilità e inventario</button>
         <button type="button" data-section="site-copy">Testi del sito</button>
         <button type="button" data-section="users">Utenti</button>
       </nav>
@@ -420,6 +421,58 @@
             </form>
             <div class="card"><h3>Account esistenti</h3><div class="item-list" id="admin-user-list"></div></div>
           </div>
+        </section>
+
+        <section id="accounting-panel" hidden>
+          <div class="panel-heading"><div><h2>Contabilità e inventario</h2><p>Gestisci movimenti di magazzino, costi, ricavi e fatture fiscali.</p></div></div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Ricavi registrati</span><strong id="accounting-revenue">—</strong><small>Movimenti di tipo ricavo</small></article>
+            <article class="stat-card"><span>Costi registrati</span><strong id="accounting-costs">—</strong><small>Movimenti di tipo costo</small></article>
+            <article class="stat-card"><span>Margine contabile</span><strong id="accounting-profit">—</strong><small>Ricavi meno costi</small></article>
+          </div>
+          <div class="columns">
+            <form class="card" id="inventory-movement-form">
+              <h3>Movimento inventario</h3>
+              <div class="field"><label for="inventory-product">Prodotto</label><select id="inventory-product" required></select></div>
+              <div class="field"><label for="inventory-type">Tipo</label><select id="inventory-type"><option value="carico">Carico</option><option value="scarico">Scarico</option></select></div>
+              <div class="field"><label for="inventory-quantity">Quantità</label><input id="inventory-quantity" type="number" min="1" max="100000" step="1" required></div>
+              <div class="field"><label for="inventory-reason">Motivazione</label><input id="inventory-reason" maxlength="500" required></div>
+              <button class="button" type="submit">Registra movimento</button>
+            </form>
+            <form class="card" id="accounting-entry-form">
+              <h3>Movimento contabile</h3>
+              <div class="field"><label for="accounting-date">Data</label><input id="accounting-date" type="date" required></div>
+              <div class="field"><label for="accounting-type">Tipo</label><select id="accounting-type"><option value="ricavo">Ricavo</option><option value="costo">Costo / spesa</option></select></div>
+              <div class="field"><label for="accounting-category">Categoria</label><input id="accounting-category" maxlength="80" required></div>
+              <div class="field"><label for="accounting-description">Descrizione</label><input id="accounting-description" maxlength="500" required></div>
+              <div class="field"><label for="accounting-supplier">Fornitore (solo costi)</label><input id="accounting-supplier" maxlength="120"></div>
+              <div class="field"><label for="accounting-amount">Importo (€)</label><input id="accounting-amount" type="number" min="0.01" max="100000000" step="0.01" required></div>
+              <div class="field"><label for="accounting-vat">IVA (€)</label><input id="accounting-vat" type="number" min="0" step="0.01" value="0" required></div>
+              <button class="button" type="submit">Registra contabilità</button>
+            </form>
+          </div>
+          <div class="columns">
+            <div class="card"><h3>Registro contabile</h3><div class="table-wrap" id="accounting-entries"></div></div>
+            <div class="card"><h3>Movimenti inventario</h3><div class="table-wrap" id="inventory-movements"></div></div>
+          </div>
+          <form class="card" id="invoice-form" style="margin-top:20px">
+            <h3>Nuova fattura</h3>
+            <div class="columns">
+              <div class="field"><label for="invoice-date">Data</label><input id="invoice-date" type="date" required></div>
+              <div class="field"><label for="invoice-name">Cliente / ragione sociale</label><input id="invoice-name" maxlength="120" required></div>
+              <div class="field"><label for="invoice-address">Indirizzo</label><input id="invoice-address" maxlength="400"></div>
+              <div class="field"><label for="invoice-email">Email</label><input id="invoice-email" type="email" maxlength="254"></div>
+              <div class="field"><label for="invoice-vat">Partita IVA</label><input id="invoice-vat" maxlength="40"></div>
+              <div class="field"><label for="invoice-tax-code">Codice fiscale</label><input id="invoice-tax-code" maxlength="40"></div>
+            </div>
+            <div class="columns">
+              <div class="field"><label for="invoice-description">Descrizione</label><input id="invoice-description" maxlength="500" required></div>
+              <div class="field"><label for="invoice-quantity">Quantità</label><input id="invoice-quantity" type="number" min="1" max="100000" value="1" required></div>
+              <div class="field"><label for="invoice-unit-price">Prezzo unitario (€)</label><input id="invoice-unit-price" type="number" min="0" step="0.01" required></div>
+            </div>
+            <button class="button" type="submit">Emetti fattura con IVA 22%</button>
+          </form>
+          <div class="card" style="margin-top:20px"><h3>Fatture emesse</h3><div class="table-wrap" id="invoice-list"></div></div>
         </section>
 
         <section id="monitoring-panel" hidden>
@@ -851,6 +904,47 @@
       }, 5000);
     }
 
+    async function loadAccounting() {
+      await loadProducts();
+      const [accounting, invoices] = await Promise.all([
+        request("/api/admin/accounting"),
+        request("/api/admin/invoices")
+      ]);
+      document.getElementById("accounting-revenue").textContent = euro.format(accounting.summary.revenue);
+      document.getElementById("accounting-costs").textContent = euro.format(accounting.summary.costs);
+      document.getElementById("accounting-profit").textContent = euro.format(accounting.summary.profit);
+      document.getElementById("accounting-entries").innerHTML = accounting.entries.length
+        ? `<table><thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrizione</th><th>Importo</th><th></th></tr></thead><tbody>${accounting.entries.map(entry => `<tr><td>${escapeHtml(entry.entryDate)}</td><td>${escapeHtml(entry.entryType)}</td><td>${escapeHtml(entry.category)}</td><td>${escapeHtml(entry.description)}</td><td>${euro.format(entry.amount)}</td><td><button class="small-button" type="button" data-delete-accounting="${entry.id}">Elimina</button></td></tr>`).join("")}</tbody></table>`
+        : '<p class="empty">Nessun movimento contabile.</p>';
+      document.getElementById("inventory-movements").innerHTML = accounting.movements.length
+        ? `<table><thead><tr><th>Data</th><th>Prodotto</th><th>Tipo</th><th>Qta.</th><th>Motivo</th></tr></thead><tbody>${accounting.movements.map(movement => `<tr><td>${escapeHtml(new Date(movement.createdAt).toLocaleDateString("it-IT"))}</td><td>${escapeHtml(movement.productName)}</td><td>${escapeHtml(movement.movementType)}</td><td>${movement.quantity}</td><td>${escapeHtml(movement.reason)}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="empty">Nessun movimento inventario.</p>';
+      document.getElementById("inventory-product").innerHTML = products.map(product =>
+        `<option value="${product.id}">${escapeHtml(product.name)} (${product.stockQuantity == null ? "illimitata" : `${product.stockQuantity} disponibili`})</option>`
+      ).join("");
+      document.getElementById("invoice-list").innerHTML = invoices.length
+        ? `<table><thead><tr><th>Numero</th><th>Data</th><th>Cliente</th><th>Totale</th><th></th></tr></thead><tbody>${invoices.map(invoice => `<tr><td>${escapeHtml(invoice.invoiceNumber)}</td><td>${escapeHtml(invoice.invoiceDate)}</td><td>${escapeHtml(invoice.customerName)}</td><td>${euro.format(invoice.total)}</td><td><button class="small-button" type="button" data-download-invoice="${invoice.id}">Scarica PDF</button></td></tr>`).join("")}</tbody></table>`
+        : '<p class="empty">Nessuna fattura emessa.</p>';
+      document.getElementById("accounting-date").value = today();
+      document.getElementById("invoice-date").value = today();
+    }
+
+    async function downloadInvoice(id) {
+      const response = await fetch(`/api/admin/invoices/${id}/pdf`, {
+        credentials: "same-origin"
+      });
+      if (!response.ok) throw new Error("Impossibile scaricare la fattura.");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `fattura-${id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     async function loadSection(section) {
       if (section === "overview") await loadOverview();
       if (section === "posts") await loadPosts();
@@ -862,6 +956,7 @@
       if (section === "settings") await loadSettings();
       if (section === "site-copy") await loadSiteCopy();
       if (section === "monitoring") await loadMonitoring();
+      if (section === "accounting") await loadAccounting();
       if (section === "users") await loadAdminUsers();
     }
 
@@ -1400,6 +1495,87 @@
     document.getElementById("monitoring-save").addEventListener("click", saveMonitoring);
     document.getElementById("monitoring-export").addEventListener("click", exportMonitoringCsv);
     document.getElementById("monitoring-export-pdf").addEventListener("click", exportMonitoringPdf);
+
+    document.getElementById("inventory-movement-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        await request("/api/admin/inventory/movement", {
+          method: "POST",
+          body: JSON.stringify({
+            productId: Number(document.getElementById("inventory-product").value),
+            movementType: document.getElementById("inventory-type").value,
+            quantity: Number(document.getElementById("inventory-quantity").value),
+            reason: document.getElementById("inventory-reason").value
+          })
+        });
+        notify("Movimento inventario registrato.");
+        event.target.reset();
+        await loadAccounting();
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("accounting-entry-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        await request("/api/admin/accounting", {
+          method: "POST",
+          body: JSON.stringify({
+            entryDate: document.getElementById("accounting-date").value,
+            entryType: document.getElementById("accounting-type").value,
+            category: document.getElementById("accounting-category").value,
+            description: document.getElementById("accounting-description").value,
+            supplier: document.getElementById("accounting-supplier").value,
+            amount: Number(document.getElementById("accounting-amount").value),
+            vat: Number(document.getElementById("accounting-vat").value)
+          })
+        });
+        notify("Movimento contabile registrato.");
+        event.target.reset();
+        await loadAccounting();
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("accounting-entries").addEventListener("click", async event => {
+      const button = event.target.closest("[data-delete-accounting]");
+      if (!button) return;
+      try {
+        await request(`/api/admin/accounting/${button.dataset.deleteAccounting}`, { method: "DELETE", body: "{}" });
+        notify("Movimento contabile eliminato.");
+        await loadAccounting();
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("invoice-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        const result = await request("/api/admin/invoices", {
+          method: "POST",
+          body: JSON.stringify({
+            invoiceDate: document.getElementById("invoice-date").value,
+            customerName: document.getElementById("invoice-name").value,
+            customerAddress: document.getElementById("invoice-address").value,
+            customerEmail: document.getElementById("invoice-email").value,
+            customerVat: document.getElementById("invoice-vat").value,
+            customerTaxCode: document.getElementById("invoice-tax-code").value,
+            items: [{
+              description: document.getElementById("invoice-description").value,
+              quantity: Number(document.getElementById("invoice-quantity").value),
+              unitPrice: Number(document.getElementById("invoice-unit-price").value)
+            }]
+          })
+        });
+        notify(`Fattura ${result.invoiceNumber} emessa.`);
+        event.target.reset();
+        await loadAccounting();
+      } catch (error) { notify(error.message, true); }
+    });
+
+    document.getElementById("invoice-list").addEventListener("click", async event => {
+      const button = event.target.closest("[data-download-invoice]");
+      if (!button) return;
+      try { await downloadInvoice(button.dataset.downloadInvoice); }
+      catch (error) { notify(error.message, true); }
+    });
 
     document.getElementById("post-reset").addEventListener("click", resetPostForm);
     document.getElementById("product-reset").addEventListener("click", resetProductForm);

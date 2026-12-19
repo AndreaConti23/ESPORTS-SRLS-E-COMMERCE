@@ -13,7 +13,7 @@ const MAX_PRODUCT_IMAGE_BODY_BYTES = 6 * 1024 * 1024;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const STRIPE_API_URL = "https://api.stripe.com/v1";
 const adminRoleSections = {
-  admin: ["overview", "posts", "products", "community", "orders", "sales", "coupons", "settings", "monitoring", "users", "site-copy"],
+  admin: ["overview", "posts", "products", "community", "orders", "sales", "coupons", "settings", "monitoring", "accounting", "users", "site-copy"],
   orders: ["orders"],
   content: ["posts", "products", "community", "site-copy"]
 };
@@ -154,6 +154,43 @@ function createDatabase(dbPath) {
       columns_json TEXT NOT NULL,
       rows_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS inventory_movements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER,
+      product_name TEXT NOT NULL,
+      movement_type TEXT NOT NULL CHECK(movement_type IN ('carico', 'scarico', 'rettifica')),
+      quantity INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS accounting_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entry_date TEXT NOT NULL,
+      entry_type TEXT NOT NULL CHECK(entry_type IN ('ricavo', 'costo')),
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+      vat_cents INTEGER NOT NULL DEFAULT 0,
+      supplier TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      invoice_number TEXT NOT NULL UNIQUE,
+      invoice_date TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_email TEXT NOT NULL DEFAULT '',
+      customer_address TEXT NOT NULL DEFAULT '',
+      customer_vat TEXT NOT NULL DEFAULT '',
+      customer_tax_code TEXT NOT NULL DEFAULT '',
+      subtotal_cents INTEGER NOT NULL,
+      vat_cents INTEGER NOT NULL,
+      total_cents INTEGER NOT NULL,
+      items_json TEXT NOT NULL,
+      order_number TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Emessa',
+      created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS store_settings (
       id INTEGER PRIMARY KEY CHECK(id = 1),
@@ -773,6 +810,29 @@ function createAppServer(options = {}) {
     };
   }
 
+  function accountingEntryInput(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Dati contabili non validi.");
+    const entryDate = typeof value.entryDate === "string" ? value.entryDate : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) throw new HttpError(400, "Data movimento non valida.");
+    if (!["ricavo", "costo"].includes(value.entryType)) throw new HttpError(400, "Tipo movimento non valido.");
+    const category = requireText(value.category, "Categoria", 80);
+    const description = requireText(value.description, "Descrizione", 500);
+    const amount = Number(value.amount);
+    const vat = Number(value.vat ?? 0);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) throw new HttpError(400, "Importo non valido.");
+    if (!Number.isFinite(vat) || vat < 0 || vat > amount) throw new HttpError(400, "IVA non valida.");
+    const supplier = typeof value.supplier === "string" ? value.supplier.trim().slice(0, 120) : "";
+    return {
+      entryDate,
+      entryType: value.entryType,
+      category,
+      description,
+      amountCents: Math.round(amount * 100),
+      vatCents: Math.round(vat * 100),
+      supplier
+    };
+  }
+
   function monitoringInput(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new HttpError(400, "Dati della tabella non validi.");
@@ -880,6 +940,70 @@ function createAppServer(options = {}) {
         doc.y = rowY + rowHeight;
       });
 
+      doc.end();
+    });
+  }
+
+  async function createInvoicePdf(invoice) {
+    return await new Promise((resolve, reject) => {
+      const doc = new PDFDocument({ size: "A4", margin: 42 });
+      const chunks = [];
+      doc.on("data", chunk => chunks.push(chunk));
+      doc.on("end", () => resolve(Buffer.concat(chunks)));
+      doc.on("error", reject);
+
+      const euro = cents => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
+      doc.font("Helvetica-Bold").fontSize(20).text("ESPORTS SRLS", 42, 42);
+      doc.font("Helvetica").fontSize(9).fillColor("#444444")
+        .text("Localita' Radicosa, 16", 42, 68)
+        .text("P. IVA / C.F.: 03345070605", 42, 82)
+        .text("REA: FR-336939", 42, 96)
+        .text("PEC: esportsrls@legalmail.it", 42, 110);
+
+      doc.font("Helvetica-Bold").fontSize(14).fillColor("#111111").text(`FATTURA ${invoice.invoice_number}`, 350, 42);
+      doc.font("Helvetica").fontSize(9).text(`Data: ${invoice.invoice_date}`, 350, 68);
+      doc.moveDown(3);
+
+      doc.font("Helvetica-Bold").fontSize(10).text("Cliente", 42, 150);
+      doc.font("Helvetica").fontSize(9).text(invoice.customer_name, 42, 166);
+      if (invoice.customer_address) doc.text(invoice.customer_address, 42, 180);
+      if (invoice.customer_vat) doc.text(`P. IVA: ${invoice.customer_vat}`, 42, 194);
+      if (invoice.customer_tax_code) doc.text(`C.F.: ${invoice.customer_tax_code}`, 42, 208);
+      if (invoice.customer_email) doc.text(invoice.customer_email, 42, 222);
+
+      const tableTop = 260;
+      const widths = [42, 250, 62, 96, 106];
+      doc.font("Helvetica-Bold").fontSize(9).fillColor("#111111");
+      doc.text("N.", widths[0], tableTop);
+      doc.text("Descrizione", widths[1], tableTop);
+      doc.text("Qta.", widths[2], tableTop);
+      doc.text("Prezzo", widths[3], tableTop);
+      doc.text("Totale", widths[4], tableTop);
+      doc.moveTo(42, tableTop + 16).lineTo(553, tableTop + 16).stroke();
+
+      let y = tableTop + 25;
+      const items = JSON.parse(invoice.items_json);
+      items.forEach((item, index) => {
+        doc.font("Helvetica").fontSize(9).fillColor("#111111");
+        doc.text(String(index + 1), widths[0], y);
+        doc.text(item.description, widths[1], y, { width: 160 });
+        doc.text(String(item.quantity), widths[2], y);
+        doc.text(euro(item.unitPriceCents), widths[3], y);
+        doc.text(euro(item.quantity * item.unitPriceCents), widths[4], y);
+        y += 28;
+      });
+
+      doc.moveTo(42, y + 5).lineTo(553, y + 5).stroke();
+      y += 25;
+      doc.font("Helvetica").fontSize(10);
+      doc.text("Totale imponibile", 360, y);
+      doc.text(euro(invoice.subtotal_cents), 470, y);
+      doc.text("IVA 22%", 360, y + 20);
+      doc.text(euro(invoice.vat_cents), 470, y + 20);
+      doc.font("Helvetica-Bold").text("Totale fattura", 360, y + 45);
+      doc.text(euro(invoice.total_cents), 470, y + 45);
+      doc.font("Helvetica").fontSize(8).fillColor("#777777")
+        .text("Documento emesso dal registro amministrativo ESPORTS SRLS.", 42, 770, { width: 511, align: "center" });
       doc.end();
     });
   }
@@ -1586,6 +1710,153 @@ function createAppServer(options = {}) {
       res.writeHead(200, {
         "Content-Type": "application/pdf",
         "Content-Disposition": 'attachment; filename="monitoraggio-esports.pdf"',
+        "Content-Length": pdf.length,
+        "Cache-Control": "no-store"
+      });
+      res.end(pdf);
+      return;
+    }
+
+    if (pathname === "/api/admin/accounting" && method === "GET") {
+      requireAdmin(req, "accounting");
+      const entries = db.prepare("SELECT * FROM accounting_entries ORDER BY entry_date DESC, id DESC").all();
+      const movements = db.prepare("SELECT * FROM inventory_movements ORDER BY created_at DESC, id DESC").all();
+      const summary = entries.reduce((result, entry) => {
+        if (entry.entry_type === "ricavo") result.revenueCents += entry.amount_cents;
+        else result.costCents += entry.amount_cents;
+        return result;
+      }, { revenueCents: 0, costCents: 0 });
+      sendJson(res, 200, {
+        entries: entries.map(entry => ({
+          id: entry.id,
+          entryDate: entry.entry_date,
+          entryType: entry.entry_type,
+          category: entry.category,
+          description: entry.description,
+          amount: entry.amount_cents / 100,
+          vat: entry.vat_cents / 100,
+          supplier: entry.supplier
+        })),
+        movements: movements.map(movement => ({
+          id: movement.id,
+          productId: movement.product_id,
+          productName: movement.product_name,
+          movementType: movement.movement_type,
+          quantity: movement.quantity,
+          reason: movement.reason,
+          createdAt: movement.created_at
+        })),
+        summary: { revenue: summary.revenueCents / 100, costs: summary.costCents / 100, profit: (summary.revenueCents - summary.costCents) / 100 }
+      });
+      return;
+    }
+    if (pathname === "/api/admin/accounting" && method === "POST") {
+      requireAdmin(req, "accounting");
+      const entry = accountingEntryInput(await readJson(req));
+      const result = db.prepare("INSERT INTO accounting_entries (entry_date, entry_type, category, description, amount_cents, vat_cents, supplier, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(entry.entryDate, entry.entryType, entry.category, entry.description, entry.amountCents, entry.vatCents, entry.supplier, new Date().toISOString());
+      sendJson(res, 201, { id: Number(result.lastInsertRowid) });
+      return;
+    }
+    const accountingRoute = pathname.match(/^\/api\/admin\/accounting\/(\d+)$/);
+    if (accountingRoute && method === "DELETE") {
+      requireAdmin(req, "accounting");
+      const result = db.prepare("DELETE FROM accounting_entries WHERE id = ?").run(Number(accountingRoute[1]));
+      if (result.changes === 0) throw new HttpError(404, "Movimento contabile non trovato.");
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === "/api/admin/inventory/movement" && method === "POST") {
+      requireAdmin(req, "accounting");
+      const body = await readJson(req);
+      const productId = Number(body.productId);
+      const quantity = Number(body.quantity);
+      const movementType = body.movementType;
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+      if (!Number.isInteger(productId) || productId < 1) throw new HttpError(400, "Prodotto non valido.");
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100000) throw new HttpError(400, "Quantità non valida.");
+      if (!["carico", "scarico", "rettifica"].includes(movementType)) throw new HttpError(400, "Tipo movimento non valido.");
+      if (!reason) throw new HttpError(400, "La motivazione è obbligatoria.");
+      const product = db.prepare("SELECT id, name, stock_quantity FROM products WHERE id = ?").get(productId);
+      if (!product) throw new HttpError(404, "Prodotto non trovato.");
+      runTransaction(() => {
+        if (movementType === "carico") {
+          db.prepare("UPDATE products SET stock_quantity = CASE WHEN stock_quantity >= 0 THEN stock_quantity + ? ELSE ? END WHERE id = ?")
+            .run(quantity, quantity, productId);
+        } else if (movementType === "scarico") {
+          if (product.stock_quantity >= 0 && product.stock_quantity < quantity) throw new HttpError(409, "Quantità superiore alle giacenze disponibili.");
+          db.prepare("UPDATE products SET stock_quantity = CASE WHEN stock_quantity >= 0 THEN stock_quantity - ? ELSE stock_quantity END WHERE id = ?")
+            .run(quantity, productId);
+        }
+        db.prepare("INSERT INTO inventory_movements (product_id, product_name, movement_type, quantity, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+          .run(productId, product.name, movementType, quantity, reason, new Date().toISOString());
+      });
+      sendJson(res, 201, { ok: true });
+      return;
+    }
+
+    if (pathname === "/api/admin/invoices" && method === "GET") {
+      requireAdmin(req, "accounting");
+      const invoices = db.prepare("SELECT * FROM invoices ORDER BY invoice_date DESC, id DESC").all();
+      sendJson(res, 200, invoices.map(invoice => ({
+        id: invoice.id,
+        invoiceNumber: invoice.invoice_number,
+        invoiceDate: invoice.invoice_date,
+        customerName: invoice.customer_name,
+        customerEmail: invoice.customer_email,
+        customerAddress: invoice.customer_address,
+        customerVat: invoice.customer_vat,
+        customerTaxCode: invoice.customer_tax_code,
+        subtotal: invoice.subtotal_cents / 100,
+        vat: invoice.vat_cents / 100,
+        total: invoice.total_cents / 100,
+        items: JSON.parse(invoice.items_json),
+        orderNumber: invoice.order_number,
+        status: invoice.status
+      })));
+      return;
+    }
+    if (pathname === "/api/admin/invoices" && method === "POST") {
+      requireAdmin(req, "accounting");
+      const body = await readJson(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Dati fattura non validi.");
+      const invoiceDate = typeof body.invoiceDate === "string" ? body.invoiceDate : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) throw new HttpError(400, "Data fattura non valida.");
+      const customerName = requireText(body.customerName, "Cliente", 120);
+      const customerEmail = typeof body.customerEmail === "string" ? body.customerEmail.trim().slice(0, 254) : "";
+      const customerAddress = typeof body.customerAddress === "string" ? body.customerAddress.trim().slice(0, 400) : "";
+      const customerVat = typeof body.customerVat === "string" ? body.customerVat.trim().slice(0, 40) : "";
+      const customerTaxCode = typeof body.customerTaxCode === "string" ? body.customerTaxCode.trim().slice(0, 40) : "";
+      if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 200) throw new HttpError(400, "La fattura deve contenere da 1 a 200 righe.");
+      const items = body.items.map(item => {
+        if (!item || typeof item.description !== "string" || !item.description.trim()) throw new HttpError(400, "Descrizione riga fattura mancante.");
+        const quantity = Number(item.quantity);
+        const unitPrice = Number(item.unitPrice);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100000) throw new HttpError(400, "Quantità fattura non valida.");
+        if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000) throw new HttpError(400, "Prezzo fattura non valido.");
+        return { description: item.description.trim().slice(0, 500), quantity, unitPriceCents: Math.round(unitPrice * 100) };
+      });
+      const subtotalCents = items.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
+      const vatCents = Math.round(subtotalCents * 22 / 100);
+      const totalCents = subtotalCents + vatCents;
+      const datePart = invoiceDate.replaceAll("-", "");
+      const count = db.prepare("SELECT COUNT(*) AS count FROM invoices").get().count;
+      const invoiceNumber = `${datePart.slice(0, 4)}-${String(count + 1).padStart(4, "0")}`;
+      const result = db.prepare("INSERT INTO invoices (invoice_number, invoice_date, customer_name, customer_email, customer_address, customer_vat, customer_tax_code, subtotal_cents, vat_cents, total_cents, items_json, order_number, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(invoiceNumber, invoiceDate, customerName, customerEmail, customerAddress, customerVat, customerTaxCode, subtotalCents, vatCents, totalCents, JSON.stringify(items), typeof body.orderNumber === "string" ? body.orderNumber.slice(0, 80) : "", new Date().toISOString());
+      sendJson(res, 201, { id: Number(result.lastInsertRowid), invoiceNumber });
+      return;
+    }
+    const invoicePdfRoute = pathname.match(/^\/api\/admin\/invoices\/(\d+)\/pdf$/);
+    if (invoicePdfRoute && method === "GET") {
+      requireAdmin(req, "accounting");
+      const invoice = db.prepare("SELECT * FROM invoices WHERE id = ?").get(Number(invoicePdfRoute[1]));
+      if (!invoice) throw new HttpError(404, "Fattura non trovata.");
+      const pdf = await createInvoicePdf(invoice);
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="fattura-${invoice.invoice_number}.pdf"`,
         "Content-Length": pdf.length,
         "Cache-Control": "no-store"
       });
