@@ -485,6 +485,9 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.match(homeHtml, /id="language-toggle"/);
   assert.match(homeHtml, /data-language="fr"/);
   assert.match(homeHtml, /data-language="pt"/);
+  assert.match(homeHtml, /class="footer-company"/);
+  assert.match(homeHtml, /P\. IVA \/ C\.F\.: 03345070605/);
+  assert.doesNotMatch(homeHtml, /href="\/admin"/);
 
   const createdCoupon = await jsonRequest("/api/admin/coupons", adminOptions("POST", {
     code: "TEST10",

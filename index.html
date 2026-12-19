@@ -283,10 +283,14 @@
     .newsletter-form button { padding: 0 2px 0 14px; border: 0; background: transparent; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
     .newsletter-message { min-height: 18px; margin-top: 12px; color: var(--accent); font-size: 11px; }
 
-    footer { display: flex; justify-content: space-between; gap: 28px; padding: 34px 7%; border-top: 1px solid var(--line); }
+    footer { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 34px 7%; border-top: 1px solid var(--line); text-align: center; }
     .footer-brand { font-family: var(--sans); font-size: 23px; font-weight: 800; letter-spacing: .12em; }
     .footer-note { margin: 8px 0 0; color: var(--muted); font-size: 10px; }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; }
+    .footer-company { display: grid; gap: 5px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .footer-company strong { color: var(--ink); font-size: 12px; }
+    .footer-company a { color: var(--muted); }
+    .footer-company a:hover { color: var(--accent); }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; align-items: center; }
     .footer-links a { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 
     .overlay { position: fixed; z-index: 9; inset: 0; visibility: hidden; background: rgba(24, 26, 23, .42); opacity: 0; transition: opacity .25s, visibility .25s; }
@@ -414,7 +418,7 @@
       .cart-item-heading { gap: 8px; }
       .cart-item h3 { font-size: 13px; }
       .cart-item-price { font-size: 13px; }
-      footer { flex-direction: column; padding: 28px 20px; }
+      footer { padding: 28px 20px; }
       .footer-links { gap: 16px; }
     }
   </style>
@@ -581,13 +585,18 @@
       <a class="footer-brand" href="#">ESPORTS SRLS</a>
       <p class="footer-note" id="footer-note">Gear up. Play your game.</p>
     </div>
+    <address class="footer-company" aria-label="Dati societari">
+      <strong>ESPORTS SRLS</strong>
+      <span>Sede legale: Località Radicosa, 16</span>
+      <span>P. IVA / C.F.: 03345070605 · REA: FR-336939</span>
+      <a href="mailto:esportsrls@legalmail.it">PEC: esportsrls@legalmail.it</a>
+    </address>
     <nav class="footer-links" aria-label="Informazioni">
       <a href="#storia">Chi siamo</a>
       <a id="contact-email" href="mailto:hello@esports.example">Contatti</a>
       <a id="contact-phone" hidden></a>
       <a href="#collezione">Spedizioni e resi</a>
       <a href="#collezione">Social</a>
-      <a href="/admin">Admin</a>
     </nav>
   </footer>
 

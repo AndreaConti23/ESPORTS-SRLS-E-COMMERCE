@@ -41,6 +41,7 @@ Il database `esports.db` viene creato e inizializzato al primo avvio. Rimane nel
 - Gestione del catalogo, prezzi, descrizioni complete, quantità e avvisi di scorte basse.
 - Pagina dedicata per ogni prodotto, con galleria fino a 15 immagini. Nel pannello puoi caricare più file JPG, PNG o WebP (massimo 4 MB ciascuno), aggiungere URL, vedere l’anteprima, riordinare e rimuovere immagini prima di salvare; la prima immagine è la copertina. I file caricati sono conservati accanto al database, quindi su Render nel disco persistente `/var/data/product-images`.
 - Modifica dei testi della community e del link Discord, con un secondo banner configurabile (immagine, titolo, testo, pulsante e visibilità).
+- Footer centrato con i dati societari e PEC; accesso amministrativo non esposto nel footer pubblico.
 - Modifica dal pannello dei testi promozionali della home: hero, vantaggi, catalogo, community, blog, newsletter e footer. Le modifiche vengono salvate in SQLite e mostrate dal sito; checkout e messaggi tecnici restano invariati.
 - Consultazione degli ordini, stato, corriere e codice di tracciamento.
 - Checkout con campi cliente raggruppati per destinatario, contatti e indirizzo di consegna.
