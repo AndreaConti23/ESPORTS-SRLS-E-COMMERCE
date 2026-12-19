@@ -67,6 +67,16 @@
       border: 0;
       cursor: pointer;
     }
+    .cart-icon {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .cart-count {
       display: grid;
       width: 21px;
@@ -369,7 +379,13 @@
     <a class="wordmark" href="#" aria-label="ESPORTS SRLS, torna all'inizio">ESPORTS SRLS</a>
     <div class="header-actions">
       <button class="cart-trigger" id="open-cart" type="button" aria-label="Apri il carrello">
-        Carrello <span class="cart-count" id="cart-count">0</span>
+        <svg class="cart-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H7"></path>
+          <circle cx="10" cy="20" r="1"></circle>
+          <circle cx="18" cy="20" r="1"></circle>
+        </svg>
+        <span>Carrello</span>
+        <span class="cart-count" id="cart-count">0</span>
       </button>
     </div>
   </header>
