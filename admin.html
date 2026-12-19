@@ -429,9 +429,10 @@
               <button class="button button-secondary" id="monitoring-add-column" type="button">＋ Colonna</button>
               <button class="button button-secondary" id="monitoring-add-row" type="button">＋ Riga</button>
               <button class="button button-secondary" id="monitoring-export" type="button">Esporta CSV</button>
+              <button class="button button-secondary" id="monitoring-export-pdf" type="button">Esporta PDF</button>
               <button class="button" id="monitoring-save" type="button">Salva tabella</button>
               <span class="monitoring-status" id="monitoring-status" role="status">Caricamento tabella…</span>
-              <p class="help">Massimo 20 colonne, 500 righe e 5000 caratteri per cella. L’esportazione CSV è compatibile con Excel.</p>
+              <p class="help">Massimo 20 colonne, 500 righe e 5000 caratteri per cella. CSV è compatibile con Excel; PDF apre la finestra di stampa del browser.</p>
             </div>
             <div class="table-wrap" id="monitoring-table"></div>
           </div>
@@ -762,6 +763,55 @@
         link.download = "monitoraggio-esports.csv";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportMonitoringPdf() {
+        const table = `<table>
+          <thead><tr><th>#</th>${monitoring.columns.map(column => `<th>${escapeHtml(column.name)}</th>`).join("")}</tr></thead>
+          <tbody>${monitoring.rows.map((row, index) => `<tr>
+            <th scope="row">${index + 1}</th>
+            ${monitoring.columns.map(column => `<td>${escapeHtml(row.cells[column.id] || "")}</td>`).join("")}
+          </tr>`).join("")}</tbody>
+        </table>`;
+        const printFrame = document.createElement("iframe");
+        printFrame.setAttribute("title", "Stampa monitoraggio");
+        printFrame.style.position = "fixed";
+        printFrame.style.right = "0";
+        printFrame.style.bottom = "0";
+        printFrame.style.width = "0";
+        printFrame.style.height = "0";
+        printFrame.style.border = "0";
+        printFrame.srcdoc = `<!doctype html>
+          <html lang="it">
+          <head>
+            <meta charset="utf-8">
+            <title>Monitoraggio ESPORTS SRLS</title>
+            <style>
+              @page { size: A4 landscape; margin: 12mm; }
+              body { font-family: Arial, sans-serif; color: #111; margin: 0; }
+              h1 { font-size: 18px; margin: 0 0 12px; }
+              p { color: #555; font-size: 11px; margin: 0 0 10px; }
+              table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9px; }
+              th, td { border: 1px solid #777; padding: 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+              thead { display: table-header-group; }
+              tr { break-inside: avoid; }
+              th { background: #efefef; }
+            </style>
+          </head>
+          <body>
+            <h1>Monitoraggio ESPORTS SRLS</h1>
+            <p>Generato il ${escapeHtml(new Date().toLocaleString("it-IT"))}</p>
+            ${table}
+          </body>
+          </html>`;
+        document.body.appendChild(printFrame);
+        printFrame.onload = () => {
+          setTimeout(() => {
+            printFrame.contentWindow.focus();
+            printFrame.contentWindow.print();
+          }, 150);
+        };
+        setTimeout(() => printFrame.remove(), 60000);
     }
 
     async function loadOverview() {
@@ -1365,6 +1415,7 @@
 
     document.getElementById("monitoring-save").addEventListener("click", saveMonitoring);
     document.getElementById("monitoring-export").addEventListener("click", exportMonitoringCsv);
+    document.getElementById("monitoring-export-pdf").addEventListener("click", exportMonitoringPdf);
 
     document.getElementById("post-reset").addEventListener("click", resetPostForm);
     document.getElementById("product-reset").addEventListener("click", resetProductForm);

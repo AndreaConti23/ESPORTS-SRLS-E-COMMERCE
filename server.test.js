@@ -96,6 +96,8 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.equal(adminPage.status, 200);
   const adminHtml = await adminPage.text();
   assert.match(adminHtml, /id="monitoring-panel"/);
+  assert.match(adminHtml, /id="monitoring-export-pdf"/);
+  assert.match(adminHtml, /function exportMonitoringPdf\(\)/);
   assert.match(adminHtml, /id="product-image-files" type="file"[^>]*multiple/);
   assert.match(adminHtml, /id="product-image-preview"/);
   assert.match(adminHtml, /id="site-copy-form"/);
