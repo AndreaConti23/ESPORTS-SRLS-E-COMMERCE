@@ -56,6 +56,48 @@
     .nav-links { display: flex; gap: 27px; align-items: center; }
     .nav-links a, .cart-trigger { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
     .nav-links a:hover, .footer-links a:hover { color: var(--accent); }
+    .language-picker { position: relative; margin-left: 18px; }
+    .language-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .language-menu {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 8px);
+      left: 0;
+      min-width: 150px;
+      display: none;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--paper);
+      box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+    .language-menu.is-open { display: grid; gap: 2px; }
+    .language-option {
+      min-height: 36px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .language-option:hover, .language-option[aria-current="true"] { background: var(--accent); color: #0c0f13; }
     .wordmark { font-family: var(--sans); font-size: 19px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; }
     .header-actions { display: flex; justify-content: flex-end; align-items: center; gap: 24px; }
     .cart-trigger {
@@ -372,9 +414,22 @@
   <div class="announcement" id="announcement" hidden></div>
   <header class="site-header">
     <nav class="nav-links" aria-label="Navigazione principale">
-      <a href="#collezione">Shop</a>
-      <a href="#blog">Blog</a>
-      <a href="#storia">La community</a>
+      <a href="#collezione" data-i18n="shop">Shop</a>
+      <a href="#blog" data-i18n="blog">Blog</a>
+      <a href="#storia" data-i18n="community">La community</a>
+      <div class="language-picker">
+        <button class="language-toggle" id="language-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span aria-hidden="true">🌐</span><span id="language-code">IT</span><span aria-hidden="true">⌄</span>
+        </button>
+        <div class="language-menu" id="language-menu" role="menu" aria-label="Seleziona lingua">
+          <button class="language-option" type="button" role="menuitem" data-language="it" aria-current="true">Italiano</button>
+          <button class="language-option" type="button" role="menuitem" data-language="en">English</button>
+          <button class="language-option" type="button" role="menuitem" data-language="fr">Français</button>
+          <button class="language-option" type="button" role="menuitem" data-language="de">Deutsch</button>
+          <button class="language-option" type="button" role="menuitem" data-language="es">Español</button>
+          <button class="language-option" type="button" role="menuitem" data-language="pt">Português</button>
+        </div>
+      </div>
     </nav>
     <a class="wordmark" href="#" aria-label="ESPORTS SRLS, torna all'inizio">ESPORTS SRLS</a>
     <div class="header-actions">
@@ -522,7 +577,7 @@
   <aside class="cart-panel" id="cart-panel" aria-label="Carrello" aria-modal="true" role="dialog" aria-hidden="true">
     <div class="cart-header">
       <div class="cart-heading">
-        <h2>Il tuo carrello</h2>
+        <h2 id="cart-title">Il tuo carrello</h2>
         <p id="cart-item-count" aria-live="polite">0 articoli</p>
       </div>
       <button class="icon-button" id="close-cart" type="button" aria-label="Chiudi il carrello">×</button>
@@ -584,7 +639,76 @@
       { id: 8, name: "ESPORTS SRLS Oversized", detail: "Felpa premium · Carbon", category: "Apparel", price: 74, tag: "Limited", image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=80", alt: "Felpa nera con cappuccio" }
     ];
 
-    const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+    const translations = {
+      it: {
+        shop:"Shop", blog:"Blog", community:"La community", cart:"Carrello", heroKicker:"Il tuo game. Il tuo setup.", heroTitle:"Gioca.<br>Conquista.", heroDescription:"Periferiche, apparel e accessori e-sports scelti per chi entra in partita per fare la differenza.", heroCta:"Scopri il gear",
+        setupPerk:"Gear per ogni playstyle", returnsPerk:"Reso semplice entro 30 giorni", shopKicker:"ESPORTS SRLS gear shop", shopTitle:"Setup da pro.", shopDescription:"Mouse, tastiere, audio e apparel: trova il gear giusto per il tuo prossimo livello.",
+        all:"Tutto", search:"Cerca un prodotto...", discover:"Scopri il prodotto ↗", available:"Disponibile", soldOut:"Esaurito", only:"Solo", availableCount:"disponibili", addCart:"Aggiungi al carrello",
+        communityKicker:"Più di una semplice community", communityTitle:"Il prossimo livello si gioca insieme.", communityBody:"Dalla collaborazione tra ESPORTS SRLS e NOXUS ESPORTS nasce uno spazio dedicato alla community Noxus: un luogo per condividere la passione per gli e-sports, incontrarsi e crescere insieme, dentro e fuori dal match.", communityCta:"Unisciti su Discord",
+        blogKicker:"ESPORTS SRLS / INSIGHTS", blogTitle:"Dentro il game.", blogDescription:"Guide, setup e storie dalla scena e-sports: idee pratiche per giocare al tuo meglio.", readPreview:"Leggi l'anteprima ↗", readArticle:"Leggi l'articolo ↗",
+        newsletterKicker:"Drop, novità e community", newsletterTitle:"Entra nel team.", newsletterDescription:"Ricevi aggiornamenti sui nuovi drop e sulle novità ESPORTS SRLS.", newsletterEmail:"La tua email", subscribe:"Iscriviti ↗",
+        cartTitle:"Il tuo carrello", cartEmpty:"Il tuo carrello è ancora vuoto. C'è un pezzo che ti aspetta.", subtotal:"Subtotale", shipping:"Spedizione stimata", freeShipping:"Gratuita", checkout:"Procedi al checkout", stripe:"Pagamenti sicuri gestiti da Stripe",
+        orderTitle:"Completa l'ordine", orderIntro:"Inserisci i dati di contatto e consegna. Il pagamento sicuro verrà completato su Stripe.", recipient:"Dati del destinatario", shippingAddress:"Indirizzo di consegna", promotion:"Promozione", firstName:"Nome", lastName:"Cognome", emailConfirm:"Email per conferma e aggiornamenti", street:"Via o piazza", house:"Numero civico / interno", postal:"CAP", city:"Città", province:"Provincia / regione", country:"Paese", coupon:"Codice sconto (facoltativo)", cancel:"Annulla", pay:"Vai al pagamento",
+        remove:"Rimuovi", reduceQty:"Riduci quantità", increaseQty:"Aumenta quantità", quantity:"Quantità", article:"articolo", articles:"articoli", perEach:"cad.", shippedFree:"Spedizione gratuita.", added:"Aggiunto al carrello", unavailable:"Quantità disponibile esaurita"
+      },
+      en: {
+        shop:"Shop", blog:"Blog", community:"Community", cart:"Cart", heroKicker:"Your game. Your setup.", heroTitle:"Play.<br>Conquer.", heroDescription:"Peripherals, apparel and esports accessories chosen for players who want to make a difference.", heroCta:"Discover gear",
+        setupPerk:"Gear for every playstyle", returnsPerk:"Easy returns within 30 days", shopKicker:"ESPORTS SRLS gear shop", shopTitle:"Pro setup.", shopDescription:"Mice, keyboards, audio and apparel: find the gear for your next level.",
+        all:"All", search:"Search for a product...", discover:"Discover product ↗", available:"Available", soldOut:"Sold out", only:"Only", availableCount:"available", addCart:"Add to cart",
+        communityKicker:"More than a community", communityTitle:"The next level is played together.", communityBody:"Born from the partnership between ESPORTS SRLS and NOXUS ESPORTS, this is a space dedicated to the Noxus community: share your passion for esports and grow together on and off the match.", communityCta:"Join on Discord",
+        blogKicker:"ESPORTS SRLS / INSIGHTS", blogTitle:"Inside the game.", blogDescription:"Guides, setups and stories from the esports scene: practical ideas to help you play better.", readPreview:"Read preview ↗", readArticle:"Read article ↗",
+        newsletterKicker:"Drops, news and community", newsletterTitle:"Join the team.", newsletterDescription:"Receive updates about new drops and ESPORTS SRLS news.", newsletterEmail:"Your email", subscribe:"Subscribe ↗",
+        cartTitle:"Your cart", cartEmpty:"Your cart is still empty. There's a piece waiting for you.", subtotal:"Subtotal", shipping:"Estimated shipping", freeShipping:"Free", checkout:"Proceed to checkout", stripe:"Secure payments powered by Stripe",
+        orderTitle:"Complete your order", orderIntro:"Enter contact and delivery details. Secure payment will be completed on Stripe.", recipient:"Recipient details", shippingAddress:"Delivery address", promotion:"Promotion", firstName:"First name", lastName:"Last name", emailConfirm:"Email for confirmation and updates", street:"Street", house:"House / apartment number", postal:"Postal code", city:"City", province:"State / region", country:"Country", coupon:"Discount code (optional)", cancel:"Cancel", pay:"Go to payment",
+        remove:"Remove", reduceQty:"Decrease quantity", increaseQty:"Increase quantity", quantity:"Quantity", article:"item", articles:"items", perEach:"each", shippedFree:"Free shipping.", added:"Added to cart", unavailable:"Available quantity is sold out"
+      },
+      fr: {
+        shop:"Boutique",blog:"Blog",community:"Communauté",cart:"Panier",heroKicker:"Votre jeu. Votre setup.",heroTitle:"Jouez.<br>Conquérez.",heroDescription:"Périphériques, vêtements et accessoires esports choisis pour ceux qui veulent faire la différence.",heroCta:"Découvrir",
+        setupPerk:"Du gear pour chaque style",returnsPerk:"Retours simples sous 30 jours",shopKicker:"Boutique ESPORTS SRLS",shopTitle:"Setup pro.",shopDescription:"Souris, claviers, audio et vêtements : trouvez le matériel pour votre prochain niveau.",
+        all:"Tout",search:"Rechercher un produit...",discover:"Découvrir le produit ↗",available:"Disponible",soldOut:"Épuisé",only:"Seulement",availableCount:"disponibles",addCart:"Ajouter au panier",
+        communityKicker:"Plus qu'une communauté",communityTitle:"Le prochain niveau se joue ensemble.",communityBody:"Née de la collaboration entre ESPORTS SRLS et NOXUS ESPORTS, cet espace est dédié à la communauté Noxus : partagez la passion esports et grandissez ensemble.",communityCta:"Rejoindre Discord",
+        blogKicker:"ESPORTS SRLS / INSIGHTS",blogTitle:"Dans le jeu.",blogDescription:"Guides, setups et histoires esports : des idées pratiques pour mieux jouer.",readPreview:"Lire l'aperçu ↗",readArticle:"Lire l'article ↗",
+        newsletterKicker:"Drops, nouveautés et communauté",newsletterTitle:"Rejoignez l'équipe.",newsletterDescription:"Recevez les nouveautés ESPORTS SRLS.",newsletterEmail:"Votre e-mail",subscribe:"S'inscrire ↗",
+        cartTitle:"Votre panier",cartEmpty:"Votre panier est vide.",subtotal:"Sous-total",shipping:"Livraison estimée",freeShipping:"Gratuite",checkout:"Passer à la caisse",stripe:"Paiements sécurisés par Stripe",
+        orderTitle:"Finaliser la commande",orderIntro:"Saisissez vos coordonnées et votre adresse de livraison.",recipient:"Destinataire",shippingAddress:"Adresse de livraison",promotion:"Promotion",firstName:"Prénom",lastName:"Nom",emailConfirm:"E-mail de confirmation",street:"Rue",house:"Numéro / appartement",postal:"Code postal",city:"Ville",province:"Province / région",country:"Pays",coupon:"Code promo (facultatif)",cancel:"Annuler",pay:"Continuer le paiement",
+        remove:"Retirer",reduceQty:"Diminuer",increaseQty:"Augmenter",quantity:"Quantité",article:"article",articles:"articles",perEach:"ch.",shippedFree:"Livraison gratuite.",added:"Ajouté au panier",unavailable:"Quantité disponible épuisée"
+      },
+      de: {
+        shop:"Shop",blog:"Blog",community:"Community",cart:"Warenkorb",heroKicker:"Dein Game. Dein Setup.",heroTitle:"Spiel.<br>Gewinne.",heroDescription:"Peripherie, Bekleidung und Esports-Zubehör für alle, die den Unterschied machen wollen.",heroCta:"Gear entdecken",
+        setupPerk:"Gear für jeden Spielstil",returnsPerk:"Einfacher Rückversand in 30 Tagen",shopKicker:"ESPORTS SRLS Gear-Shop",shopTitle:"Pro Setup.",shopDescription:"Mäuse, Tastaturen, Audio und Bekleidung: Finde dein Gear für das nächste Level.",
+        all:"Alle",search:"Produkt suchen...",discover:"Produkt entdecken ↗",available:"Verfügbar",soldOut:"Ausverkauft",only:"Nur",availableCount:"verfügbar",addCart:"In den Warenkorb",
+        communityKicker:"Mehr als eine Community",communityTitle:"Das nächste Level spielen wir gemeinsam.",communityBody:"Aus der Zusammenarbeit von ESPORTS SRLS und NOXUS ESPORTS entsteht ein Raum für die Noxus Community.",communityCta:"Discord beitreten",
+        blogKicker:"ESPORTS SRLS / INSIGHTS",blogTitle:"Im Spiel.",blogDescription:"Guides, Setups und Geschichten aus der Esports-Szene.",readPreview:"Vorschau lesen ↗",readArticle:"Artikel lesen ↗",
+        newsletterKicker:"Drops, Neuheiten und Community",newsletterTitle:"Werde Teil des Teams.",newsletterDescription:"Erhalte Neuigkeiten zu Drops und ESPORTS SRLS.",newsletterEmail:"Deine E-Mail",subscribe:"Anmelden ↗",
+        cartTitle:"Dein Warenkorb",cartEmpty:"Dein Warenkorb ist noch leer.",subtotal:"Zwischensumme",shipping:"Geschätzter Versand",freeShipping:"Kostenlos",checkout:"Zur Kasse",stripe:"Sichere Zahlungen über Stripe",
+        orderTitle:"Bestellung abschließen",orderIntro:"Gib Kontaktdaten und Lieferadresse ein.",recipient:"Empfängerdaten",shippingAddress:"Lieferadresse",promotion:"Aktion",firstName:"Vorname",lastName:"Nachname",emailConfirm:"E-Mail für Bestätigung und Updates",street:"Straße",house:"Haus- / Wohnungsnummer",postal:"Postleitzahl",city:"Stadt",province:"Bundesland / Region",country:"Land",coupon:"Rabattcode (optional)",cancel:"Abbrechen",pay:"Zur Zahlung",
+        remove:"Entfernen",reduceQty:"Menge reduzieren",increaseQty:"Menge erhöhen",quantity:"Menge",article:"Artikel",articles:"Artikel",perEach:"Stück",shippedFree:"Kostenloser Versand.",added:"Zum Warenkorb hinzugefügt",unavailable:"Verfügbare Menge ist ausverkauft"
+      },
+      es: {
+        shop:"Tienda",blog:"Blog",community:"Comunidad",cart:"Carrito",heroKicker:"Tu juego. Tu setup.",heroTitle:"Juega.<br>Conquista.",heroDescription:"Periféricos, ropa y accesorios esports elegidos para quienes quieren marcar la diferencia.",heroCta:"Descubre el gear",
+        setupPerk:"Gear para cada estilo",returnsPerk:"Devoluciones fáciles en 30 días",shopKicker:"Tienda ESPORTS SRLS",shopTitle:"Setup profesional.",shopDescription:"Ratones, teclados, audio y ropa: encuentra el gear para tu próximo nivel.",
+        all:"Todo",search:"Buscar un producto...",discover:"Descubrir producto ↗",available:"Disponible",soldOut:"Agotado",only:"Solo",availableCount:"disponibles",addCart:"Añadir al carrito",
+        communityKicker:"Más que una comunidad",communityTitle:"El próximo nivel se juega juntos.",communityBody:"Nacido de la colaboración entre ESPORTS SRLS y NOXUS ESPORTS, este espacio está dedicado a la comunidad Noxus.",communityCta:"Únete en Discord",
+        blogKicker:"ESPORTS SRLS / INSIGHTS",blogTitle:"Dentro del juego.",blogDescription:"Guías, setups e historias del mundo esports.",readPreview:"Leer avance ↗",readArticle:"Leer artículo ↗",
+        newsletterKicker:"Drops, novedades y comunidad",newsletterTitle:"Únete al equipo.",newsletterDescription:"Recibe novedades y lanzamientos de ESPORTS SRLS.",newsletterEmail:"Tu correo",subscribe:"Suscribirse ↗",
+        cartTitle:"Tu carrito",cartEmpty:"Tu carrito todavía está vacío.",subtotal:"Subtotal",shipping:"Envío estimado",freeShipping:"Gratis",checkout:"Proceder al pago",stripe:"Pagos seguros gestionados por Stripe",
+        orderTitle:"Completa el pedido",orderIntro:"Introduce los datos de contacto y entrega.",recipient:"Datos del destinatario",shippingAddress:"Dirección de entrega",promotion:"Promoción",firstName:"Nombre",lastName:"Apellido",emailConfirm:"Correo para confirmación y novedades",street:"Calle",house:"Número / interior",postal:"Código postal",city:"Ciudad",province:"Provincia / región",country:"País",coupon:"Código de descuento (opcional)",cancel:"Cancelar",pay:"Ir al pago",
+        remove:"Eliminar",reduceQty:"Reducir cantidad",increaseQty:"Aumentar cantidad",quantity:"Cantidad",article:"artículo",articles:"artículos",perEach:"c/u",shippedFree:"Envío gratuito.",added:"Añadido al carrito",unavailable:"La cantidad disponible está agotada"
+      },
+      pt: {
+        shop:"Loja",blog:"Blog",community:"Comunidade",cart:"Carrinho",heroKicker:"Seu jogo. Seu setup.",heroTitle:"Jogue.<br>Conquiste.",heroDescription:"Periféricos, vestuário e acessórios esports escolhidos para quem quer fazer a diferença.",heroCta:"Descobrir gear",
+        setupPerk:"Gear para cada estilo",returnsPerk:"Devoluções simples em 30 dias",shopKicker:"Loja ESPORTS SRLS",shopTitle:"Setup profissional.",shopDescription:"Mouses, teclados, áudio e vestuário: encontre o gear para o próximo nível.",
+        all:"Todos",search:"Buscar um produto...",discover:"Descobrir produto ↗",available:"Disponível",soldOut:"Esgotado",only:"Só",availableCount:"disponíveis",addCart:"Adicionar ao carrinho",
+        communityKicker:"Mais que uma comunidade",communityTitle:"O próximo nível se joga juntos.",communityBody:"Nascido da parceria entre ESPORTS SRLS e NOXUS ESPORTS, este é um espaço dedicado à comunidade Noxus.",communityCta:"Entrar no Discord",
+        blogKicker:"ESPORTS SRLS / INSIGHTS",blogTitle:"Dentro do jogo.",blogDescription:"Guias, setups e histórias do cenário esports.",readPreview:"Ler prévia ↗",readArticle:"Ler artigo ↗",
+        newsletterKicker:"Drops, novidades e comunidade",newsletterTitle:"Entre para o time.",newsletterDescription:"Receba novidades e lançamentos da ESPORTS SRLS.",newsletterEmail:"Seu e-mail",subscribe:"Inscrever-se ↗",
+        cartTitle:"Seu carrinho",cartEmpty:"Seu carrinho ainda está vazio.",subtotal:"Subtotal",shipping:"Frete estimado",freeShipping:"Grátis",checkout:"Ir para o pagamento",stripe:"Pagamentos seguros via Stripe",
+        orderTitle:"Complete o pedido",orderIntro:"Insira os dados de contato e entrega.",recipient:"Dados do destinatário",shippingAddress:"Endereço de entrega",promotion:"Promoção",firstName:"Nome",lastName:"Sobrenome",emailConfirm:"E-mail para confirmação e novidades",street:"Rua",house:"Número / complemento",postal:"CEP",city:"Cidade",province:"Estado / região",country:"País",coupon:"Código de desconto (opcional)",cancel:"Cancelar",pay:"Ir ao pagamento",
+        remove:"Remover",reduceQty:"Diminuir quantidade",increaseQty:"Aumentar quantidade",quantity:"Quantidade",article:"item",articles:"itens",perEach:"cada",shippedFree:"Frete grátis.",added:"Adicionado ao carrinho",unavailable:"Quantidade disponível esgotada"
+      }
+    };
+    let currentLanguage = localStorage.getItem("esports-language") || "it";
+    let euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
     const productGrid = document.getElementById("product-grid");
     const cartPanel = document.getElementById("cart-panel");
     const overlay = document.getElementById("overlay");
@@ -614,11 +738,82 @@
       })[character]);
     }
 
+    function applyLanguage(language) {
+      if (!translations[language]) language = "it";
+      currentLanguage = language;
+      localStorage.setItem("esports-language", language);
+      document.documentElement.lang = language;
+      document.getElementById("language-code").textContent = language.toUpperCase();
+      document.querySelectorAll("[data-language]").forEach(button =>
+        button.setAttribute("aria-current", String(button.dataset.language === language))
+      );
+
+      const text = translations[language];
+      const locale = { it:"it-IT", en:"en-GB", fr:"fr-FR", de:"de-DE", es:"es-ES", pt:"pt-PT" }[language];
+      euro = new Intl.NumberFormat(locale, { style:"currency", currency:"EUR" });
+      const ids = {
+        "hero-kicker":"heroKicker","hero-description":"heroDescription","hero-cta":"heroCta",
+        "setup-perk":"setupPerk","returns-perk":"returnsPerk","shop-kicker":"shopKicker",
+        "collection-title":"shopTitle","shop-description":"shopDescription",
+        "editorial-title":"communityTitle","blog-kicker":"blogKicker","blog-title":"blogTitle",
+        "blog-description":"blogDescription","newsletter-kicker":"newsletterKicker","newsletter-title":"newsletterTitle",
+        "newsletter-description":"newsletterDescription","newsletter-email":"newsletterEmail","newsletter-button":"subscribe",
+        "cart-title":"cartTitle","cart-item-count":null,"cart-subtotal":null,"checkout-button":"checkout",
+        "order-title":"orderTitle","recipient-title":"recipient","shipping-title":"shippingAddress","coupon-title":"promotion",
+        "order-first-name":null,"order-last-name":null,"order-email":null
+      };
+      for (const [id, key] of Object.entries(ids)) {
+        const element = document.getElementById(id);
+        if (!element || !key) continue;
+        if (key === "heroDescription") element.textContent = text.heroDescription;
+        else if (key === "heroCta") element.textContent = text.heroCta;
+        else element.textContent = text[key];
+      }
+      if (document.getElementById("hero-title")) document.getElementById("hero-title").innerHTML = text.heroTitle;
+      document.querySelectorAll("[data-i18n]").forEach(element => {
+        const key = element.dataset.i18n;
+        if (text[key]) element.textContent = text[key];
+      });
+      document.getElementById("search").placeholder = text.search;
+      document.getElementById("search").setAttribute("aria-label", text.search);
+      const newsletterEmail = document.getElementById("newsletter-email");
+      newsletterEmail.placeholder = text.newsletterEmail;
+      const labelKeys = {
+        "order-first-name":"firstName","order-last-name":"lastName","order-email":"emailConfirm",
+        "order-street":"street","order-house-number":"house","order-postal-code":"postal",
+        "order-city":"city","order-province":"province","order-country":"country","order-coupon":"coupon"
+      };
+      for (const [id, key] of Object.entries(labelKeys)) {
+        const label = document.querySelector(`label[for="${id}"]`);
+        if (label) label.textContent = text[key];
+      }
+      const cartEmpty = document.querySelector(".cart-empty");
+      if (cartEmpty) cartEmpty.textContent = text.cartEmpty;
+      const checkoutNote = document.querySelector(".checkout-note");
+      if (checkoutNote) checkoutNote.textContent = text.stripe;
+      const cartHeading = document.querySelector(".cart-heading h2");
+      if (cartHeading) cartHeading.textContent = text.cartTitle;
+      document.querySelector(".editorial-copy .eyebrow").textContent = text.communityKicker;
+      document.querySelector(".editorial-copy > p:not(.eyebrow)").textContent = text.communityBody;
+      document.getElementById("community-cta").textContent = text.communityCta;
+      if (typeof renderFilters === "function") renderFilters();
+      if (typeof renderProducts === "function") renderProducts();
+      if (typeof renderCart === "function") renderCart();
+    }
+
     function renderFilters() {
       const categories = [...new Set(products.map(product => product.category))].sort((a, b) => a.localeCompare(b, "it"));
       if (activeCategory !== "Tutti" && !categories.includes(activeCategory)) activeCategory = "Tutti";
+      const categoryLabels = {
+        Tutti: translations[currentLanguage].all,
+        Mouse: "Mouse",
+        Tastiere: {it:"Tastiere",en:"Keyboards",fr:"Claviers",de:"Tastaturen",es:"Teclados",pt:"Teclados"}[currentLanguage],
+        Audio: "Audio",
+        Apparel: {it:"Apparel",en:"Apparel",fr:"Vêtements",de:"Bekleidung",es:"Ropa",pt:"Vestuário"}[currentLanguage],
+        Controller: {it:"Controller",en:"Controllers",fr:"Manettes",de:"Controller",es:"Mandos",pt:"Controles"}[currentLanguage]
+      };
       document.querySelector(".filters").innerHTML = ["Tutti", ...categories].map(category => `
-        <button class="filter-button" type="button" data-category="${escapeHtml(category)}" aria-pressed="${String(activeCategory === category)}">${escapeHtml(category === "Tutti" ? "Tutto" : category)}</button>
+        <button class="filter-button" type="button" data-category="${escapeHtml(category)}" aria-pressed="${String(activeCategory === category)}">${escapeHtml(categoryLabels[category] || category)}</button>
       `).join("");
     }
 
@@ -703,7 +898,7 @@
     }
 
     function renderProducts() {
-      const query = document.getElementById("search").value.trim().toLocaleLowerCase("it");
+      const query = document.getElementById("search").value.trim().toLocaleLowerCase(currentLanguage);
       const visible = products.filter(product => {
         const matchesCategory = activeCategory === "Tutti" || product.category === activeCategory;
         const matchesSearch = `${product.name} ${product.detail} ${product.category}`.toLocaleLowerCase("it").includes(query);
@@ -712,6 +907,7 @@
 
       productGrid.innerHTML = visible.length ? visible.map(product => {
         const productUrl = product.url || "#collezione";
+        const text = translations[currentLanguage];
         return `
           <article class="product-card">
             <div class="product-image-wrap">
@@ -722,10 +918,10 @@
               <button class="add-button" type="button" data-add="${product.id}" aria-label="Aggiungi ${escapeHtml(product.name)} al carrello" ${product.stockQuantity === 0 ? "disabled" : ""}>${product.stockQuantity === 0 ? "×" : "+"}</button>
             </div>
             <div class="product-info">
-              <div><h3><a class="product-title-link" href="${escapeHtml(productUrl)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(product.detail)}</p>${Number.isInteger(product.stockQuantity) ? `<p class="product-stock">${product.stockQuantity === 0 ? "Esaurito" : product.stockQuantity <= (product.lowStockThreshold ?? 5) ? `Solo ${product.stockQuantity} disponibili` : "Disponibile"}</p>` : ""}</div>
+              <div><h3><a class="product-title-link" href="${escapeHtml(productUrl)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(product.detail)}</p>${Number.isInteger(product.stockQuantity) ? `<p class="product-stock">${product.stockQuantity === 0 ? text.soldOut : product.stockQuantity <= (product.lowStockThreshold ?? 5) ? `${text.only} ${product.stockQuantity} ${text.availableCount}` : text.available}</p>` : ""}</div>
               <span class="product-price">${euro.format(product.price)}</span>
             </div>
-            <a class="view-product" href="${escapeHtml(productUrl)}">Scopri il prodotto ↗</a>
+            <a class="view-product" href="${escapeHtml(productUrl)}">${text.discover}</a>
           </article>`;
       }).join("") : '<p class="empty-results">Nessun prodotto trovato. Prova un\'altra ricerca.</p>';
     }
@@ -743,16 +939,17 @@
       const subtotalCents = Math.round(subtotal * 100);
       const thresholdCents = Math.round(storeSettings.freeShippingThreshold * 100);
       const shippingCents = thresholdCents > 0 && subtotalCents >= thresholdCents ? 0 : Math.round(storeSettings.shippingFee * 100);
+      const text = translations[currentLanguage];
 
       cartCount.textContent = count;
-      cartItemCount.textContent = `${count} ${count === 1 ? "articolo" : "articoli"}`;
+      cartItemCount.textContent = `${count} ${count === 1 ? text.article : text.articles}`;
       cartSubtotal.textContent = euro.format(subtotal);
-      document.getElementById("cart-shipping").textContent = shippingCents > 0 ? euro.format(shippingCents / 100) : "Gratuita";
+      document.getElementById("cart-shipping").textContent = shippingCents > 0 ? euro.format(shippingCents / 100) : text.freeShipping;
       const shippingNote = document.querySelector(".shipping-note");
       if (shippingCents > 0 && thresholdCents > 0) {
         shippingNote.textContent = `Aggiungi ${euro.format((thresholdCents - subtotalCents) / 100)} per la spedizione gratuita.`;
       } else {
-        shippingNote.textContent = shippingCents === 0 ? "Spedizione gratuita." : "Costo calcolato al checkout.";
+        shippingNote.textContent = shippingCents === 0 ? text.shippedFree : "Costo calcolato al checkout.";
       }
       cartItemsElement.innerHTML = entries.length ? entries.map(({ product, quantity }) => `
         <article class="cart-item">
@@ -772,7 +969,7 @@
               <button class="remove-item" type="button" data-remove="${product.id}" aria-label="Rimuovi ${escapeHtml(product.name)}">Rimuovi</button>
             </div>
           </div>
-        </article>`).join("") : '<p class="cart-empty">Il tuo carrello è ancora vuoto. C\'è un pezzo che ti aspetta.</p>';
+        </article>`).join("") : `<p class="cart-empty">${text.cartEmpty}</p>`;
       document.getElementById("checkout-button").disabled = count === 0;
       document.getElementById("checkout-button").style.opacity = count === 0 ? ".45" : "1";
     }
@@ -847,6 +1044,25 @@
     document.getElementById("open-cart").addEventListener("click", openCart);
     document.getElementById("close-cart").addEventListener("click", closeCart);
     overlay.addEventListener("click", closeCart);
+    document.getElementById("language-toggle").addEventListener("click", event => {
+      event.stopPropagation();
+      const menu = document.getElementById("language-menu");
+      const open = menu.classList.toggle("is-open");
+      document.getElementById("language-toggle").setAttribute("aria-expanded", String(open));
+    });
+    document.querySelectorAll("[data-language]").forEach(button => {
+      button.addEventListener("click", () => {
+        applyLanguage(button.dataset.language);
+        document.getElementById("language-menu").classList.remove("is-open");
+        document.getElementById("language-toggle").setAttribute("aria-expanded", "false");
+      });
+    });
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".language-picker")) {
+        document.getElementById("language-menu").classList.remove("is-open");
+        document.getElementById("language-toggle").setAttribute("aria-expanded", "false");
+      }
+    });
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && cartPanel.classList.contains("is-open")) closeCart();
     });
@@ -983,6 +1199,7 @@
     });
     window.addEventListener("pagehide", sendVisitExit);
 
+    applyLanguage(currentLanguage);
     renderStoreSettings(storeSettings);
     renderFilters();
     renderProducts();

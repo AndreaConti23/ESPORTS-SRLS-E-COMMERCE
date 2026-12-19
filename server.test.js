@@ -480,6 +480,9 @@ test("admin login, CRUD contenuti, community e registrazione ordini", async () =
   assert.match(homeHtml, /<title>Negozio test<\/title>/);
   assert.match(homeHtml, /id="hero-kicker"/);
   assert.match(homeHtml, /class="cart-icon"/);
+  assert.match(homeHtml, /id="language-toggle"/);
+  assert.match(homeHtml, /data-language="fr"/);
+  assert.match(homeHtml, /data-language="pt"/);
 
   const createdCoupon = await jsonRequest("/api/admin/coupons", adminOptions("POST", {
     code: "TEST10",
